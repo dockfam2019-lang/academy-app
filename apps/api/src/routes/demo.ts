@@ -1,0 +1,62 @@
+// Demo routes with made-up data. The visitor's id comes from the request, which
+// is only acceptable for a demo: from Phase 2 it must come from the login.
+import { zValidator } from "@hono/zod-validator";
+import { Hono } from "hono";
+import { z } from "zod";
+import { idSchema, type SessionView, signupRequestSchema } from "@academy/shared";
+import type { Bindings } from "../env";
+import { requireDemoWrites } from "../gate";
+import { type RegStatus, signup } from "../registration/engine";
+
+const INVALID = { error: "INVALID_REQUEST" } as const;
+
+export const demoRoutes = new Hono<{ Bindings: Bindings }>()
+  .get(
+    "/sessions/:id",
+    zValidator("param", z.object({ id: idSchema }), (result, c) => {
+      if (!result.success) return c.json(INVALID, 400);
+    }),
+    zValidator("query", z.object({ userId: idSchema.optional() }), (result, c) => {
+      if (!result.success) return c.json(INVALID, 400);
+    }),
+    async (c) => {
+      const { id } = c.req.valid("param");
+      const { userId } = c.req.valid("query");
+
+      const session = await c.env.DB.prepare(
+        `SELECT id, title, room_id AS roomId, starts_at AS startsAt, ends_at AS endsAt,
+                capacity, confirmed_count AS confirmedCount,
+                (SELECT COUNT(*) FROM registrations r
+                 WHERE r.session_id = sessions.id AND r.status = 'waitlisted') AS waitlistCount
+         FROM sessions WHERE id = ?1`,
+      )
+        .bind(id)
+        .first<SessionView["session"]>();
+      if (!session) return c.json({ error: "NOT_FOUND" }, 404);
+
+      const me = userId
+        ? await c.env.DB.prepare(
+            `SELECT status FROM registrations
+             WHERE session_id = ?1 AND user_id = ?2 AND status <> 'cancelled'`,
+          )
+            .bind(id, userId)
+            .first<{ status: RegStatus }>()
+        : null;
+
+      return c.json({ session, me } satisfies SessionView, 200);
+    },
+  )
+  .post(
+    "/signup",
+    requireDemoWrites, // first, so a closed route reveals nothing
+    zValidator("json", signupRequestSchema, (result, c) => {
+      if (!result.success) return c.json(INVALID, 400);
+    }),
+    async (c) => {
+      const result = await signup(c.env.DB, c.req.valid("json"));
+      if (result.outcome === "refused") {
+        return c.json({ error: result.reason }, result.reason === "NOT_FOUND" ? 404 : 409);
+      }
+      return c.json(result, result.outcome === "created" ? 201 : 200);
+    },
+  );

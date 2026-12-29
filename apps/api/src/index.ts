@@ -1,6 +1,8 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
+import { HTTPException } from "hono/http-exception";
 import type { Bindings } from "./env";
+import { demoRoutes } from "./routes/demo";
 
 const app = new Hono<{ Bindings: Bindings }>();
 
@@ -12,14 +14,18 @@ app.use("/api/*", async (c, next) => {
   return cors({ origin: [origin] })(c, next);
 });
 
-const routes = app.get("/api/health", (c) =>
-  c.json({ ok: true, demoWrites: c.env.DEMO_WRITES === "on" }),
-);
+const routes = app
+  .get("/api/health", (c) => c.json({ ok: true, demoWrites: c.env.DEMO_WRITES === "on" }))
+  .route("/api/demo", demoRoutes);
 
 app.notFound((c) => c.json({ error: "NOT_FOUND" }, 404));
 
 // Details go to the server log only. The visitor gets a fixed message.
 app.onError((error, c) => {
+  // Hono throws this when a request is malformed, for example broken JSON.
+  if (error instanceof HTTPException && error.status === 400) {
+    return c.json({ error: "INVALID_REQUEST" }, 400);
+  }
   console.error(error);
   return c.json({ error: "INTERNAL" }, 500);
 });
