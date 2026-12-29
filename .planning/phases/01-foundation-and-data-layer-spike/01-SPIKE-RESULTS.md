@@ -61,7 +61,7 @@ The mixed race is 151 requests in random order: 130 signups across two overlappi
 | 10 parallel cancels: p50 / p95 / max | 110 / 145 / 145 ms | 181 / 182 / 182 ms | 105 / 117 / 117 ms |
 | Estimated rows written | 4,953 | 4,969 | 4,944 |
 
-The estimates add up to 14,866 rows, under the 40,000 budget. Cloudflare's own counter had gone up by 6,904 shortly after run 3; it lags behind, so the estimate is the safer number.
+The estimates add up to 14,866 rows, under the 40,000 budget. Cloudflare's own counter went up by 6,904 for the three runs and was the same a few minutes later, so the estimate is probably too high.
 
 ## Reading these numbers
 

@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 01-05-PLAN.md
-last_updated: "2026-12-29T18:52:18.046Z"
+stopped_at: Completed 01-06-PLAN.md
+last_updated: "2026-12-29T19:06:31.392Z"
 last_activity: 2026-12-29
 progress:
   total_phases: 11
   completed_phases: 0
   total_plans: 8
-  completed_plans: 5
+  completed_plans: 6
   percent: 0
 ---
 
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-12-29)
 ## Current Position
 
 Phase: 01 (Foundation and Data-Layer Spike) — EXECUTING
-Plan: 6 of 8
+Plan: 7 of 8
 Status: Ready to execute
 Last activity: 2026-12-29
 
-Progress: [██████░░░░] 63%
+Progress: [████████░░] 75%
 
 ## Performance Metrics
 
@@ -57,6 +57,7 @@ Progress: [██████░░░░] 63%
 | Phase 01 P03 | 3min | 2 tasks | 2 files |
 | Phase 01 P04 | 4min | 2 tasks | 8 files |
 | Phase 01 P05 | 5min | 2 tasks | 6 files |
+| Phase 01 P06 | 9min | 2 tasks | 14 files |
 
 ## Accumulated Context
 
@@ -76,6 +77,7 @@ Recent decisions affecting current work:
 - [Phase 01]: The D1 triggers and seat CHECK work unchanged on deployed D1 (academy-dev); no fallback was needed
 - [Phase 01]: 200 parallel local signups fill exactly 30 of 30 seats with the engine unchanged; the naive control confirms all 200. PLAT-03 stays pending until deployed runs and the recorded decision (plans 06 and 07)
 - [Phase 01]: Cancel, promotion and capacity changes share one fill step in the engine; 10 parallel local cancels give 10 FIFO promotions with conflict-skip. The research version of the fill SQL errors for an unknown session; use the engine's
+- [Phase 01]: Deployed D1 passed three clean runs (commit d0cb179): 30 of 200 confirmed, 10 promotions in order, signup p95 at most 480 ms, no failed requests. Verdict PASS in 01-SPIKE-RESULTS.md; plan 01-07 records the database decision
 
 ### Pending Todos
 
@@ -100,6 +102,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-12-29T18:52:18.036Z
-Stopped at: Completed 01-05-PLAN.md
+Last session: 2026-12-29T19:06:31.384Z
+Stopped at: Completed 01-06-PLAN.md
 Resume file: None

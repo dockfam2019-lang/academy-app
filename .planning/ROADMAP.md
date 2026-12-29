@@ -66,7 +66,7 @@ Plans:
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
-- [ ] 01-06-PLAN.md (wave 6) — Repeated runs against deployed D1, a computed verdict (PASS, FAIL or INCONCLUSIVE), spike routes closed
+- [x] 01-06-PLAN.md (wave 6) — Repeated runs against deployed D1, a computed verdict (PASS, FAIL or INCONCLUSIVE), spike routes closed
 
 **Wave 7** *(blocked on Wave 6 completion)*
 
@@ -252,7 +252,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Foundation and Data-Layer Spike | 5/8 | In Progress|  |
+| 1. Foundation and Data-Layer Spike | 6/8 | In Progress|  |
 | 2. Accounts, Roles and Events | 0/TBD | Not started | - |
 | 3. Venue, Sessions and Speakers | 0/TBD | Not started | - |
 | 4. Schedule Builder and Publishing | 0/TBD | Not started | - |
