@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Stops secrets and attendee data from being committed to this public repo.
+# Turned on by "npm install" (the prepare script). Must work with bash 3.2.
+# Keep the file names here in step with .gitleaks.toml, which CI uses.
+set -uo pipefail
+
+migration='^apps/api/migrations/[0-9]{4}_[a-z0-9_]+\.sql$'
+
+# Reads file paths separated by NUL characters. Returns 1 if any is forbidden.
+check_names() {
+  local path name reason found=0
+  while IFS= read -r -d '' path; do
+    name="${path##*/}"
+    case "$name" in
+      .env.example | .dev.vars.example) continue ;;
+    esac
+    if [[ "$path" =~ $migration ]]; then continue; fi
+
+    reason=""
+    shopt -s nocasematch
+    case "$name" in
+      .env | .env.* | .dev.vars | .dev.vars.* | *.p8 | *.p12 | *.pem | *.key | *.mobileprovision)
+        reason="this kind of file holds passwords or keys" ;;
+      *.csv | *.tsv | *.xls | *.xlsx | *.sql | *.dump | *.sqlite | *.sqlite3 | *.db)
+        reason="this kind of file can hold attendee data" ;;
+    esac
+    shopt -u nocasematch
+
+    if [ -n "$reason" ]; then
+      echo "Commit blocked: $path ($reason)" >&2
+      found=1
+    fi
+  done
+  return "$found"
+}
+
+if ! git diff --cached --name-only -z --diff-filter=ACMR | check_names; then
+  echo "Commit blocked: this repo is public, so the files above must stay out of it." >&2
+  echo "To take a file out of the commit and keep it on your computer: git restore --staged <file>" >&2
+  echo "Database migrations are fine when named like apps/api/migrations/0002_add_rooms.sql" >&2
+  exit 1
+fi
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "Commit blocked: gitleaks, the tool that looks for secrets, is missing." >&2
+  echo "Install it with: brew install gitleaks" >&2
+  exit 1
+fi
+
+if ! gitleaks git --pre-commit --staged --redact --no-banner --verbose; then
+  echo "Commit blocked: gitleaks found something that looks like a secret, or could not run (see above)." >&2
+  echo "Take the secret out of the file, stage it again and commit." >&2
+  exit 1
+fi

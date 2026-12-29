@@ -1,0 +1,17 @@
+title = "academy-app"
+[extend]
+useDefault = true
+
+[[rules]]
+id = "forbidden-secret-file"
+description = "Secret or key file must never be committed"
+path = '''(^|/)(\.env(\..+)?|\.dev\.vars(\..+)?|[^/]+\.(p8|p12|pem|mobileprovision))$'''
+[[rules.allowlists]]
+paths = ['''(^|/)\.(env|dev\.vars)\.example$''']
+
+[[rules]]
+id = "forbidden-data-dump"
+description = "CSV/SQL/SQLite dump must never be committed"
+path = '''(?i)\.(csv|tsv|xlsx?|sql|dump|sqlite3?|db)$'''
+[[rules.allowlists]]
+paths = ['''^apps/api/migrations/[0-9]{4}_[a-z0-9_]+\.sql$''']

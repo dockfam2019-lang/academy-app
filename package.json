@@ -9,6 +9,7 @@
     "packages/*"
   ],
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
     "build:web": "npm run build:web -w @academy/mobile",
     "db:migrate:local": "npm run db:migrate:local -w @academy/api",
     "seed": "npm run seed -w @academy/api --",
@@ -20,6 +21,7 @@
     "typecheck": "node scripts/ensure-expo-env.mjs && npm run typecheck --workspaces --if-present",
     "test": "npm run test -w @academy/api",
     "test:smoke": "node scripts/smoke.mjs",
-    "check": "npm run typecheck && npm test && npm run build:web && npm run test:smoke"
+    "test:secrets": "bash scripts/test-secret-guard.sh",
+    "check": "npm run test:secrets && npm run typecheck && npm test && npm run build:web && npm run test:smoke"
   }
 }
