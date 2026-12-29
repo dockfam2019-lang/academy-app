@@ -1,4 +1,9 @@
-import { sessionViewSchema, type SessionView, type SignupRequest } from '@academy/shared';
+import {
+  type CancelRequest,
+  sessionViewSchema,
+  type SessionView,
+  type SignupRequest,
+} from '@academy/shared';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -63,6 +68,22 @@ async function sendSignup(sessionId: string): Promise<string | null> {
   return 'Sign-up did not work. Please try again.';
 }
 
+/** Sends the cancellation. Returns null when it worked, or a message to show. */
+async function sendCancel(sessionId: string): Promise<string | null> {
+  try {
+    const body: CancelRequest = { sessionId, userId: DEMO_USER_ID };
+    const response = await fetch(`${API_URL}/api/demo/cancel`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (response.ok) return null;
+  } catch {
+    // No connection: show the same message as any other failure.
+  }
+  return 'Cancelling did not work. Please try again.';
+}
+
 function isFull({ session }: SessionView) {
   return session.confirmedCount >= session.capacity;
 }
@@ -87,10 +108,10 @@ export function DemoSession({ sessionId }: { sessionId: string }) {
     setState(await loadPage(sessionId));
   }
 
-  async function signUp() {
+  async function run(send: (sessionId: string) => Promise<string | null>) {
     setSending(true);
     setProblem(null);
-    const message = await sendSignup(sessionId);
+    const message = await send(sessionId);
     if (message) setProblem(message);
     else setState(await loadPage(sessionId)); // read the saved count back
     setSending(false);
@@ -139,7 +160,14 @@ export function DemoSession({ sessionId }: { sessionId: string }) {
               <Button
                 title={sending ? 'Signing up...' : isFull(state.view) ? 'Join the waitlist' : 'Sign up'}
                 disabled={sending}
-                onPress={signUp}
+                onPress={() => run(sendSignup)}
+              />
+            )}
+            {state.writesOpen && state.view.me && (
+              <Button
+                title={sending ? 'Cancelling...' : 'Cancel my spot'}
+                disabled={sending}
+                onPress={() => run(sendCancel)}
               />
             )}
             {problem && <ThemedText accessibilityRole="alert">{problem}</ThemedText>}

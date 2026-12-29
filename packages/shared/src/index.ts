@@ -6,6 +6,7 @@ import { z } from "zod";
 export const idSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 
 export const signupRequestSchema = z.object({ sessionId: idSchema, userId: idSchema });
+export const cancelRequestSchema = z.object({ sessionId: idSchema, userId: idSchema });
 
 // Times are whole milliseconds since 1970, UTC.
 export const newSessionSchema = z
@@ -43,5 +44,6 @@ export const sessionViewSchema = z.object({
 });
 
 export type SignupRequest = z.infer<typeof signupRequestSchema>;
+export type CancelRequest = z.infer<typeof cancelRequestSchema>;
 export type NewSession = z.infer<typeof newSessionSchema>;
 export type SessionView = z.infer<typeof sessionViewSchema>;

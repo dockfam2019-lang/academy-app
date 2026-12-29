@@ -74,3 +74,72 @@ export async function signup(
   if (session.status !== "published") return { outcome: "refused", reason: "NOT_OPEN" };
   return { outcome: "refused", reason: "SCHEDULE_CONFLICT" };
 }
+
+// Cancel a person's active registration. ?1 session, ?2 user, ?3 time now, ?4 operation id.
+// Returns a row only if there was something to cancel, so a repeat does nothing.
+// If they had a seat, a trigger lowers the session's seat count straight away.
+const CANCEL_REGISTRATION = `
+UPDATE registrations SET status = 'cancelled', cancelled_at = ?3, last_op_id = ?4
+WHERE session_id = ?1 AND user_id = ?2 AND status <> 'cancelled'
+RETURNING id`;
+
+// Give the free seats to the people waiting. ?1 session, ?2 time now, ?3 operation id.
+// - Whoever has waited longest goes first (lowest seq).
+// - Skips anyone who has a confirmed seat in another session at an overlapping
+//   time. They stay on the waitlist and keep their place in line.
+// - LIMIT is the number of free seats. Keep the max(0, ...): SQLite reads a
+//   negative limit as "no limit", which would promote the whole waitlist.
+const FILL_FREE_SEATS = `
+UPDATE registrations SET status = 'confirmed', promoted_at = ?2, last_op_id = ?3
+WHERE seq IN (
+  SELECT w.seq FROM registrations w JOIN sessions s ON s.id = w.session_id
+  WHERE w.session_id = ?1 AND w.status = 'waitlisted' AND s.status = 'published'
+    AND NOT EXISTS (
+      SELECT 1 FROM registrations r JOIN sessions x ON x.id = r.session_id
+      WHERE r.user_id = w.user_id AND r.status = 'confirmed' AND x.id <> s.id
+        AND x.status <> 'cancelled'
+        AND x.starts_at < s.ends_at AND s.starts_at < x.ends_at)
+  ORDER BY w.seq
+  LIMIT (SELECT max(0, capacity - confirmed_count) FROM sessions WHERE id = ?1))
+RETURNING id, user_id`;
+
+// Write down each promotion from this operation, so a later phase can send a
+// notice for it. ?1 session, ?2 operation id. In queue order, like the seats.
+const RECORD_PROMOTIONS = `
+INSERT INTO outbox (kind, registration_id, op_id)
+SELECT 'promoted', id, ?2 FROM registrations
+WHERE session_id = ?1 AND last_op_id = ?2 AND status = 'confirmed'
+ORDER BY seq`;
+
+/** The two statements that hand out free seats. Always run them inside a batch. */
+function fillStatements(db: D1Database, sessionId: string, now: number, opId: string) {
+  return [
+    db.prepare(FILL_FREE_SEATS).bind(sessionId, now, opId),
+    db.prepare(RECORD_PROMOTIONS).bind(sessionId, opId),
+  ] as const;
+}
+
+/**
+ * Cancel a person's seat or place in line, and give a freed seat to the next
+ * eligible person. Safe to call twice. promotedUserIds is in no particular
+ * order; the outbox has the queue order.
+ */
+export async function cancel(
+  db: D1Database,
+  input: { sessionId: string; userId: string },
+): Promise<{ cancelled: boolean; promotedUserIds: string[] }> {
+  const { sessionId, userId } = input;
+  const now = Date.now();
+  const opId = crypto.randomUUID(); // marks every row this one call changes
+
+  // All three together, so nobody can take the freed seat in between.
+  const [cancelled, promoted] = await db.batch<{ id: string; user_id: string }>([
+    db.prepare(CANCEL_REGISTRATION).bind(sessionId, userId, now, opId),
+    ...fillStatements(db, sessionId, now, opId),
+  ]);
+
+  return {
+    cancelled: (cancelled?.results.length ?? 0) > 0,
+    promotedUserIds: promoted?.results.map((row) => row.user_id) ?? [],
+  };
+}

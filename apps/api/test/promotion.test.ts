@@ -26,9 +26,17 @@ async function promotions(sessionId: string) {
   return results;
 }
 
+// Tests here reuse names, and nobody can hold two seats at the same time. So
+// every small session gets its own time slot and cannot clash with another.
+let slot = 10_000;
+function ownTime() {
+  slot += 1000;
+  return { startsAt: slot, endsAt: slot + 1000 };
+}
+
 /** Signs people up one after another, so the first ones get the seats. */
 async function sessionWith(capacity: number, userIds: string[]) {
-  const sessionId = await makeSession(env.DB, { capacity });
+  const sessionId = await makeSession(env.DB, { capacity, ...ownTime() });
   for (const userId of userIds) await signup(env.DB, { sessionId, userId });
   return sessionId;
 }
@@ -105,7 +113,7 @@ describe("repeated and waitlist cancels", () => {
   });
 
   it("puts someone who cancels and returns at the back of the line", async () => {
-    const sessionId = await makeSession(env.DB, { capacity: 1 });
+    const sessionId = await makeSession(env.DB, { capacity: 1, ...ownTime() });
     const first = await signup(env.DB, { sessionId, userId: "returns" });
     await signup(env.DB, { sessionId, userId: "line-1" });
     await signup(env.DB, { sessionId, userId: "line-2" });

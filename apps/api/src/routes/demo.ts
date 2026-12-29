@@ -3,10 +3,16 @@
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { z } from "zod";
-import { idSchema, newSessionSchema, type SessionView, signupRequestSchema } from "@academy/shared";
+import {
+  cancelRequestSchema,
+  idSchema,
+  newSessionSchema,
+  type SessionView,
+  signupRequestSchema,
+} from "@academy/shared";
 import type { Bindings } from "../env";
 import { requireDemoWrites } from "../gate";
-import { type RegStatus, signup } from "../registration/engine";
+import { cancel, type RegStatus, signup } from "../registration/engine";
 import { createSession } from "../sessions/create";
 
 const INVALID = { error: "INVALID_REQUEST" } as const;
@@ -76,5 +82,16 @@ export const demoRoutes = new Hono<{ Bindings: Bindings }>()
         return c.json({ error: result.reason }, result.reason === "NOT_FOUND" ? 404 : 409);
       }
       return c.json(result, result.outcome === "created" ? 201 : 200);
+    },
+  )
+  .post(
+    "/cancel",
+    requireDemoWrites, // first, so a closed route reveals nothing
+    zValidator("json", cancelRequestSchema, (result, c) => {
+      if (!result.success) return c.json(INVALID, 400);
+    }),
+    async (c) => {
+      const { cancelled } = await cancel(c.env.DB, c.req.valid("json"));
+      return c.json({ cancelled }, 200); // who got the seat is nobody else's business
     },
   );
