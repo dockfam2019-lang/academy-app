@@ -1,0 +1,386 @@
+{
+  "runId": "5938b5011850",
+  "startedAt": "2026-12-29T19:03:59.318Z",
+  "target": "deployed",
+  "commit": "d0cb179d9e5a63299888bef5f1b32c355f8a05ef",
+  "assertions": [
+    {
+      "step": "naive-control",
+      "name": "overbooked",
+      "expected": "more than 30",
+      "actual": 40,
+      "ok": true
+    },
+    {
+      "step": "signup-burst",
+      "name": "confirmed",
+      "expected": 30,
+      "actual": 30,
+      "ok": true
+    },
+    {
+      "step": "signup-burst",
+      "name": "waitlisted",
+      "expected": 170,
+      "actual": 170,
+      "ok": true
+    },
+    {
+      "step": "signup-burst",
+      "name": "no-duplicates",
+      "expected": 0,
+      "actual": 0,
+      "ok": true
+    },
+    {
+      "step": "signup-burst",
+      "name": "counter",
+      "expected": 30,
+      "actual": 30,
+      "ok": true
+    },
+    {
+      "step": "repeat-signups",
+      "name": "rows-unchanged",
+      "expected": {
+        "confirmed": 30,
+        "waitlisted": 170,
+        "counter": 30,
+        "changedRows": 0
+      },
+      "actual": {
+        "confirmed": 30,
+        "waitlisted": 170,
+        "counter": 30,
+        "changedRows": 0
+      },
+      "ok": true
+    },
+    {
+      "step": "cancel-and-promote",
+      "name": "conflicted-has-other-seat",
+      "expected": [
+        "user-45"
+      ],
+      "actual": [
+        "user-45"
+      ],
+      "ok": true
+    },
+    {
+      "step": "cancel-and-promote",
+      "name": "confirmed",
+      "expected": 30,
+      "actual": 30,
+      "ok": true
+    },
+    {
+      "step": "cancel-and-promote",
+      "name": "waitlisted",
+      "expected": 160,
+      "actual": 160,
+      "ok": true
+    },
+    {
+      "step": "cancel-and-promote",
+      "name": "cancelled",
+      "expected": 10,
+      "actual": 10,
+      "ok": true
+    },
+    {
+      "step": "cancel-and-promote",
+      "name": "counter",
+      "expected": 30,
+      "actual": 30,
+      "ok": true
+    },
+    {
+      "step": "cancel-and-promote",
+      "name": "outbox-rows",
+      "expected": 10,
+      "actual": 10,
+      "ok": true
+    },
+    {
+      "step": "cancel-and-promote",
+      "name": "promotion-order",
+      "expected": [
+        "user-61",
+        "user-46",
+        "user-36",
+        "user-39",
+        "user-49",
+        "user-48",
+        "user-90",
+        "user-65",
+        "user-20",
+        "user-29"
+      ],
+      "actual": [
+        "user-61",
+        "user-46",
+        "user-36",
+        "user-39",
+        "user-49",
+        "user-48",
+        "user-90",
+        "user-65",
+        "user-20",
+        "user-29"
+      ],
+      "ok": true
+    },
+    {
+      "step": "cancel-and-promote",
+      "name": "conflicted-still-waiting",
+      "expected": true,
+      "actual": true,
+      "ok": true
+    },
+    {
+      "step": "mixed-race",
+      "name": "counters",
+      "expected": [
+        35,
+        20
+      ],
+      "actual": [
+        35,
+        20
+      ],
+      "ok": true
+    },
+    {
+      "step": "mixed-race",
+      "name": "within-capacity",
+      "expected": "at most [35, 20]",
+      "actual": [
+        35,
+        20
+      ],
+      "ok": true
+    },
+    {
+      "step": "mixed-race",
+      "name": "no-duplicates",
+      "expected": 0,
+      "actual": 0,
+      "ok": true
+    },
+    {
+      "step": "mixed-race",
+      "name": "nobody-in-both",
+      "expected": [],
+      "actual": [],
+      "ok": true
+    },
+    {
+      "step": "mixed-race",
+      "name": "seats-filled",
+      "expected": [
+        35,
+        20
+      ],
+      "actual": [
+        35,
+        20
+      ],
+      "ok": true
+    },
+    {
+      "step": "room-overlap",
+      "name": "sequential",
+      "expected": [
+        "seq-first",
+        "seq-next"
+      ],
+      "actual": [
+        "seq-first",
+        "seq-next"
+      ],
+      "ok": true
+    },
+    {
+      "step": "room-overlap",
+      "name": "parallel",
+      "expected": 1,
+      "actual": 1,
+      "ok": true
+    },
+    {
+      "step": "cleanup",
+      "name": "no-rows-left",
+      "expected": {
+        "sessions": 0,
+        "registrations": 0,
+        "outbox": 0,
+        "orphanOutbox": 0,
+        "naive": 0
+      },
+      "actual": {
+        "sessions": 0,
+        "registrations": 0,
+        "outbox": 0,
+        "orphanOutbox": 0,
+        "naive": 0
+      },
+      "ok": true
+    }
+  ],
+  "finishedAt": "2026-12-29T19:04:06.546Z",
+  "steps": {
+    "setup": {
+      "requests": 1,
+      "firstTryFailures": 0,
+      "retries": 0,
+      "lost": 0,
+      "statuses": {
+        "201": 1
+      },
+      "errors": {},
+      "p50Ms": 248,
+      "p95Ms": 248,
+      "maxMs": 248
+    },
+    "naive-control": {
+      "requests": 200,
+      "firstTryFailures": 0,
+      "retries": 0,
+      "lost": 0,
+      "statuses": {
+        "201": 200
+      },
+      "errors": {},
+      "p50Ms": 651,
+      "p95Ms": 769,
+      "maxMs": 819
+    },
+    "snapshots": {
+      "requests": 10,
+      "firstTryFailures": 0,
+      "retries": 0,
+      "lost": 0,
+      "statuses": {
+        "200": 10
+      },
+      "errors": {},
+      "p50Ms": 138,
+      "p95Ms": 197,
+      "maxMs": 197
+    },
+    "signup-burst": {
+      "requests": 200,
+      "firstTryFailures": 0,
+      "retries": 0,
+      "lost": 0,
+      "statuses": {
+        "201": 200
+      },
+      "errors": {},
+      "p50Ms": 344,
+      "p95Ms": 357,
+      "maxMs": 363
+    },
+    "repeat-signups": {
+      "requests": 20,
+      "firstTryFailures": 0,
+      "retries": 0,
+      "lost": 0,
+      "statuses": {
+        "200": 20
+      },
+      "errors": {},
+      "p50Ms": 111,
+      "p95Ms": 128,
+      "maxMs": 128
+    },
+    "conflict-setup": {
+      "requests": 1,
+      "firstTryFailures": 0,
+      "retries": 0,
+      "lost": 0,
+      "statuses": {
+        "201": 1
+      },
+      "errors": {},
+      "p50Ms": 134,
+      "p95Ms": 134,
+      "maxMs": 134
+    },
+    "cancel-and-promote": {
+      "requests": 10,
+      "firstTryFailures": 0,
+      "retries": 0,
+      "lost": 0,
+      "statuses": {
+        "200": 10
+      },
+      "errors": {},
+      "p50Ms": 105,
+      "p95Ms": 117,
+      "maxMs": 117
+    },
+    "mixed-setup": {
+      "requests": 45,
+      "firstTryFailures": 0,
+      "retries": 0,
+      "lost": 0,
+      "statuses": {
+        "201": 45
+      },
+      "errors": {},
+      "p50Ms": 149,
+      "p95Ms": 165,
+      "maxMs": 180
+    },
+    "mixed-race": {
+      "requests": 151,
+      "firstTryFailures": 0,
+      "retries": 0,
+      "lost": 0,
+      "statuses": {
+        "200": 26,
+        "201": 124,
+        "409": 1
+      },
+      "errors": {},
+      "p50Ms": 375,
+      "p95Ms": 387,
+      "maxMs": 389
+    },
+    "room-overlap": {
+      "requests": 23,
+      "firstTryFailures": 0,
+      "retries": 0,
+      "lost": 0,
+      "statuses": {
+        "201": 3,
+        "409": 20
+      },
+      "errors": {},
+      "p50Ms": 121,
+      "p95Ms": 136,
+      "maxMs": 136
+    },
+    "cleanup": {
+      "requests": 1,
+      "firstTryFailures": 0,
+      "retries": 0,
+      "lost": 0,
+      "statuses": {
+        "200": 1
+      },
+      "errors": {},
+      "p50Ms": 212,
+      "p95Ms": 212,
+      "maxMs": 212
+    }
+  },
+  "firstTryFailures": 0,
+  "retries": 0,
+  "lostRequests": 0,
+  "lostSignups": 0,
+  "estimatedRowsWritten": 4944,
+  "verdict": "PASS"
+}
