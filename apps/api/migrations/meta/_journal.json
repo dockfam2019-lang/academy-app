@@ -15,6 +15,13 @@
       "when": 1798568976297,
       "tag": "0001_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798572540511,
+      "tag": "0002_session_rules",
+      "breakpoints": true
     }
   ]
 }

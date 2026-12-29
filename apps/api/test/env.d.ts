@@ -6,6 +6,7 @@ declare namespace Cloudflare {
     DB: D1Database;
     DEMO_WRITES: string;
     TEST_MIGRATIONS: import("cloudflare:test").D1Migration[];
+    UPGRADE_DB: D1Database;
   }
   interface GlobalProps {
     mainModule: typeof import("../src/index");

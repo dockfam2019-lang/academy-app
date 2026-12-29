@@ -1,6 +1,7 @@
 // Creates sessions. The database itself refuses a room that is already taken
 // (see migrations/0001_triggers.sql). Do not look for a clash here first: two
 // organizers could both see the room as free and then both save.
+// Sessions are published straight away until Phase 4 adds drafts.
 import type { NewSession } from "@academy/shared";
 
 export type { NewSession };
@@ -13,8 +14,8 @@ export async function createSession(db: D1Database, s: NewSession): Promise<Crea
   try {
     await db
       .prepare(
-        `INSERT INTO sessions (id, event_id, title, room_id, starts_at, ends_at, capacity)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
+        `INSERT INTO sessions (id, event_id, title, room_id, status, starts_at, ends_at, capacity)
+         VALUES (?1, ?2, ?3, ?4, 'published', ?5, ?6, ?7)`,
       )
       .bind(s.id, s.eventId, s.title, s.roomId, s.startsAt, s.endsAt, s.capacity)
       .run();

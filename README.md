@@ -82,7 +82,11 @@ A check runs on every commit and stops it if it finds one of these files, text t
    cd ../..
    ```
 
-3. Read the new file in `apps/api/migrations`. If it contains `__new_`, it rebuilds a table, and **that silently deletes the table's triggers**. The triggers keep the seat counts right. Copy the ones for that table from `0001_triggers.sql` to the end of the new file.
+3. Read the new file in `apps/api/migrations`. If it contains `__new_`, it rebuilds a table, and it must not be used as it is:
+   - It silently deletes the table's triggers, which keep the seat counts right. They must be created again in the same file.
+   - It can fail when other tables point at the rebuilt one, as `registrations` does at `sessions`.
+
+   `0002_session_rules.sql` shows how to do it safely, and `apps/api/test/migration.test.ts` shows how to prove that no row is lost.
 4. Apply it to your local database with `npm run db:migrate:local`, then run `npm run check`.
 5. When that passes, apply it to the shared development database, `academy-dev`. This needs the setup under "Deploying":
 

@@ -11,12 +11,16 @@ async function definition(type: string, name: string) {
 }
 
 describe("schema guard", () => {
-  it.each(["room_overlap_insert", "room_overlap_update", "reg_count_insert", "reg_count_update"])(
-    "has the trigger %s",
-    async (name) => {
-      expect(await definition("trigger", name)).toContain(`CREATE TRIGGER ${name}`);
-    },
-  );
+  it.each([
+    "room_overlap_insert",
+    "room_overlap_update",
+    "reg_count_insert",
+    "reg_count_update",
+    "reg_count_delete",
+    "reg_session_fixed",
+  ])("has the trigger %s", async (name) => {
+    expect(await definition("trigger", name)).toContain(`CREATE TRIGGER ${name}`);
+  });
 
   it("checks room overlap when any relevant column changes", async () => {
     expect(await definition("trigger", "room_overlap_update")).toContain(
@@ -34,5 +38,11 @@ describe("schema guard", () => {
     const sql = await definition("table", "sessions");
     expect(sql).toMatch(/session_times"? CHECK\s*\(starts_at < ends_at\)/);
     expect(sql).toMatch(/not_overbooked"? CHECK\s*\(confirmed_count BETWEEN 0 AND capacity\)/);
+  });
+
+  it("has the checks on session status and whole seats", async () => {
+    const sql = await definition("table", "sessions");
+    expect(sql).toMatch(/session_status"? CHECK\s*\(status IN \('draft','published','cancelled'\)\)/);
+    expect(sql).toMatch(/whole_seats"? CHECK\s*\(typeof\(capacity\) = 'integer' AND capacity >= 1\)/);
   });
 });

@@ -17,7 +17,7 @@ const quote = (value) =>
 const row = (values) => `(${values.map(quote).join(", ")})`;
 
 const sessionRows = FAKE_SESSIONS.map((s) =>
-  row([s.id, s.eventId, s.title, s.roomId, s.startsAt, s.endsAt, s.capacity]),
+  row([s.id, s.eventId, s.title, s.roomId, "published", s.startsAt, s.endsAt, s.capacity]),
 );
 
 // Attendee 1 upwards gets a seat; the next ones after that are on the waitlist.
@@ -31,7 +31,7 @@ const registrationRows = FAKE_SESSIONS.flatMap((s) =>
 
 // The seat counts are not written here: the database triggers count the rows.
 const sql = `
-INSERT INTO sessions (id, event_id, title, room_id, starts_at, ends_at, capacity)
+INSERT INTO sessions (id, event_id, title, room_id, status, starts_at, ends_at, capacity)
 VALUES ${sessionRows.join(", ")} ON CONFLICT DO NOTHING;
 INSERT INTO registrations (id, session_id, user_id, status, created_at)
 VALUES ${registrationRows.join(", ")} ON CONFLICT DO NOTHING;`;

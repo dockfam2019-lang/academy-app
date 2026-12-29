@@ -83,9 +83,9 @@ async function cleanUp() {
 try {
   await cleanUp(); // in case an earlier run was interrupted
 
-  await check("all four triggers and one_active_reg exist", async () => {
+  await check("all six triggers and one_active_reg exist", async () => {
     const wanted = [
-      "one_active_reg", "reg_count_insert", "reg_count_update",
+      "one_active_reg", "reg_count_insert", "reg_count_update", "reg_count_delete", "reg_session_fixed",
       "room_overlap_insert", "room_overlap_update",
     ];
     const rows = await query(
@@ -113,6 +113,30 @@ try {
   await check("a second confirmed registration fails the CHECK", () =>
     expectRefused(addConfirmed("probe-reg-2"), "CHECK constraint failed: not_overbooked"));
   await check("the count is still 1", () => expectSeatCount(1));
+
+  await check("moving a registration to another session is refused", () =>
+    expectRefused(
+      "UPDATE registrations SET session_id = 'probe-first' WHERE id = 'probe-reg-1'",
+      "SESSION_ID_FIXED",
+    ));
+  await check("deleting a confirmed registration gives the seat back", async () => {
+    await query("DELETE FROM registrations WHERE id = 'probe-reg-1'");
+    await expectSeatCount(0);
+  });
+  await check("a session starts as a draft", async () => {
+    const [row] = await query("SELECT status FROM sessions WHERE id = 'probe-small'");
+    if (row?.status !== "draft") throw new Error(`status is ${row?.status}`);
+  });
+  await check("an unknown session status is refused", () =>
+    expectRefused(
+      "UPDATE sessions SET status = 'canceled' WHERE id = 'probe-small'",
+      "CHECK constraint failed: session_status",
+    ));
+  await check("a capacity that is not a whole number is refused", () =>
+    expectRefused(
+      "UPDATE sessions SET capacity = 1.5 WHERE id = 'probe-small'",
+      "CHECK constraint failed: whole_seats",
+    ));
 } catch (error) {
   failures += 1;
   console.log(`FAIL  ${error.message}`);

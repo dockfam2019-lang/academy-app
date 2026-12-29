@@ -7,6 +7,8 @@ export default defineConfig({
     cloudflareTest(async () => ({
       wrangler: { configPath: "./wrangler.test.jsonc" },
       miniflare: {
+        // An empty second database, for testing a migration on existing rows.
+        d1Databases: { UPGRADE_DB: "upgrade-test" },
         bindings: {
           TEST_MIGRATIONS: await readD1Migrations("migrations"),
           DEMO_WRITES: "on",
