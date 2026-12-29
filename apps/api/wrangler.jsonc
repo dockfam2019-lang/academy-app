@@ -12,6 +12,12 @@
     "run_worker_first": ["/api/*"]
   },
   "d1_databases": [
-    { "binding": "DB", "database_name": "academy-dev", "migrations_dir": "migrations" }
+    {
+      "binding": "DB",
+      "database_name": "academy-dev",
+      // An identifier, not a password: using it still needs the account login.
+      "database_id": "063152bc-7f2d-4087-8dd4-9629417d122e",
+      "migrations_dir": "migrations"
+    }
   ]
 }
