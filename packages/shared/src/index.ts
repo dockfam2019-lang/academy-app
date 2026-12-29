@@ -76,6 +76,7 @@ export const eventSchema = z.object({
   zoneLabel: required, // written after every time, such as "MDT"
   frozen: z.boolean().default(false), // nobody can change their schedule
   allowPast: z.boolean().default(false), // sessions that are over can still be added
+  published: z.boolean().default(true), // false: only organizers can see the event
 });
 export const typeSchema = z.object({
   name: required,
@@ -135,8 +136,24 @@ export const eventViewSchema = z.object({
   exhibitors: z.array(withId(exhibitorSchema)),
   users: z.array(withId(userSchema)),
   sessions: z.array(eventSessionSchema),
-  writesOpen: z.boolean(),
+  writesOpen: z.boolean(), // attendees can change their schedule
+  organizer: z.boolean().default(false), // this visitor may edit the event
 });
+
+/** Starts an empty, unpublished event with the standard session types. */
+export const newEventSchema = z
+  .object({
+    name: required,
+    startsOn: z.iso.date(),
+    endsOn: z.iso.date(),
+    copyFrom: idSchema.nullable().default(null), // bring over venues, people, types, sponsors and exhibitors
+  })
+  .refine((e) => e.startsOn <= e.endsOn, { error: "must not end before it starts", path: ["endsOn"] });
+export type NewEvent = z.infer<typeof newEventSchema>;
+export const eventListSchema = z.array(
+  z.object({ id: idSchema, name: z.string(), startsOn: z.string(), sessions: z.int(), published: z.boolean(), current: z.boolean() }),
+);
+export type EventList = z.infer<typeof eventListSchema>;
 
 /** What an organizer sends to save a session: the seat part and the rest. */
 export const sessionSaveSchema = sessionInfoSchema
