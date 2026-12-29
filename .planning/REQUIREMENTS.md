@@ -9,7 +9,7 @@
 
 - [ ] **PLAT-01**: Developer can run the web app, API and shared code from one monorepo with a documented dev setup
 - [ ] **PLAT-02**: Repo blocks secrets and attendee data from being committed (gitignore rules, push protection, secret scan), and seed data is fake only
-- [ ] **PLAT-03**: The data layer (D1 or Postgres) is chosen by a spike that proves exactly-N-confirmed signup under 200 parallel requests, FIFO promotion with conflict-skip, and room-overlap rejection; the decision is recorded in PROJECT.md
+- [x] **PLAT-03**: The data layer (D1 or Postgres) is chosen by a spike that proves exactly-N-confirmed signup under 200 parallel requests, FIFO promotion with conflict-skip, and room-overlap rejection; the decision is recorded in PROJECT.md
 - [ ] **AUTH-01**: User can create an account with their email and sign in with a one-time email code
 - [ ] **AUTH-02**: User stays signed in across browser and app restarts
 - [ ] **AUTH-03**: User can sign out from any screen
@@ -140,7 +140,7 @@ Which phases cover which requirements. Updated by the roadmapper.
 |-------------|-------|--------|
 | PLAT-01 | Phase 1 | Pending |
 | PLAT-02 | Phase 1 | Pending |
-| PLAT-03 | Phase 1 | Pending |
+| PLAT-03 | Phase 1 | Complete |
 | AUTH-01 | Phase 2 | Pending |
 | AUTH-02 | Phase 2 | Pending |
 | AUTH-03 | Phase 2 | Pending |
