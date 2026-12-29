@@ -11,7 +11,7 @@ export type RegStatus = "confirmed" | "waitlisted";
 
 export type SignupResult =
   | { outcome: "created" | "existing"; registrationId: string; status: RegStatus }
-  | { outcome: "refused"; reason: "SCHEDULE_CONFLICT" | "NOT_OPEN" | "NOT_FOUND" };
+  | { outcome: "refused"; reason: "SCHEDULE_CONFLICT" | "NOT_OPEN" | "CANCELLED" | "NOT_FOUND" };
 
 type RegRow = { id: string; status: RegStatus };
 
@@ -63,6 +63,10 @@ export async function signup(
   const created = inserted?.results[0] as RegRow | undefined;
   if (created) return { outcome: "created", registrationId: created.id, status: created.status };
 
+  // A cancelled session has no seats any more, not even for people who had one.
+  const session = found?.results[0];
+  if (session?.status === "cancelled") return { outcome: "refused", reason: "CANCELLED" };
+
   // Nothing new, but a registration exists: a double tap or a retry.
   const existing = active?.results[0] as RegRow | undefined;
   if (existing) {
@@ -70,7 +74,6 @@ export async function signup(
   }
 
   // Neither: the signup was refused. Say why.
-  const session = found?.results[0];
   if (!session) return { outcome: "refused", reason: "NOT_FOUND" };
   if (session.status !== "published") return { outcome: "refused", reason: "NOT_OPEN" };
   return { outcome: "refused", reason: "SCHEDULE_CONFLICT" };

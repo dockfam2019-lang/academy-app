@@ -1,9 +1,4 @@
-import {
-  type CancelRequest,
-  sessionViewSchema,
-  type SessionView,
-  type SignupRequest,
-} from '@academy/shared';
+import type { SessionView } from '@academy/shared';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -11,78 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
-
-// Empty means "same address as this page", which is how the deployed app works.
-const API_URL = process.env.EXPO_PUBLIC_API_URL ?? '';
-
-// There are no accounts yet, so every visitor shares this made-up person.
-const DEMO_USER_ID = 'demo-visitor';
-
-type PageState =
-  | { kind: 'loading' }
-  | { kind: 'failed' }
-  | { kind: 'unknown' }
-  | { kind: 'ready'; view: SessionView; writesOpen: boolean };
-
-async function loadPage(sessionId: string): Promise<PageState> {
-  try {
-    const [sessionResponse, healthResponse] = await Promise.all([
-      fetch(`${API_URL}/api/demo/sessions/${encodeURIComponent(sessionId)}?userId=${DEMO_USER_ID}`),
-      fetch(`${API_URL}/api/health`),
-    ]);
-    // 404: no such session. 400: the address holds something that cannot be an id.
-    if (sessionResponse.status === 404 || sessionResponse.status === 400) {
-      return { kind: 'unknown' };
-    }
-    if (!sessionResponse.ok || !healthResponse.ok) return { kind: 'failed' };
-    const health: { demoWrites?: boolean } = await healthResponse.json();
-    return {
-      kind: 'ready',
-      view: sessionViewSchema.parse(await sessionResponse.json()),
-      writesOpen: health.demoWrites === true,
-    };
-  } catch {
-    return { kind: 'failed' };
-  }
-}
-
-/** Sends the signup. Returns null when it worked, or a message to show. */
-async function sendSignup(sessionId: string): Promise<string | null> {
-  try {
-    const body: SignupRequest = { sessionId, userId: DEMO_USER_ID };
-    const response = await fetch(`${API_URL}/api/demo/signup`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    if (response.ok) return null;
-    if (response.status === 409) {
-      const { error }: { error?: string } = await response.json();
-      return error === 'SCHEDULE_CONFLICT'
-        ? 'You already have a session at that time'
-        : 'This session is not open for sign-ups.';
-    }
-  } catch {
-    // No connection: show the same message as any other failure.
-  }
-  return 'Sign-up did not work. Please try again.';
-}
-
-/** Sends the cancellation. Returns null when it worked, or a message to show. */
-async function sendCancel(sessionId: string): Promise<string | null> {
-  try {
-    const body: CancelRequest = { sessionId, userId: DEMO_USER_ID };
-    const response = await fetch(`${API_URL}/api/demo/cancel`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    if (response.ok) return null;
-  } catch {
-    // No connection: show the same message as any other failure.
-  }
-  return 'Cancelling did not work. Please try again.';
-}
+import { change, loadPage, type PageState } from '@/lib/demo-api';
 
 function isFull({ session }: SessionView) {
   return session.confirmedCount >= session.capacity;
@@ -108,14 +32,17 @@ export function DemoSession({ sessionId }: { sessionId: string }) {
     setState(await loadPage(sessionId));
   }
 
-  async function run(send: (sessionId: string) => Promise<string | null>) {
+  async function run(action: 'signup' | 'cancel') {
     setSending(true);
     setProblem(null);
-    const message = await send(sessionId);
-    if (message) setProblem(message);
-    else setState(await loadPage(sessionId)); // read the saved count back
+    const next = await change(action, sessionId, state);
+    setState(next.state);
+    setProblem(next.problem);
     setSending(false);
   }
+
+  const cancelled = state.kind === 'ready' && state.view.session.status === 'cancelled';
+  const canWrite = state.kind === 'ready' && state.writesOpen && !cancelled;
 
   return (
     <ThemedView style={styles.page}>
@@ -128,7 +55,7 @@ export function DemoSession({ sessionId }: { sessionId: string }) {
 
         {state.kind === 'failed' && (
           <>
-            <ThemedText accessibilityRole="alert">Could not load this session.</ThemedText>
+            <ThemedText accessibilityRole="alert">{state.message}</ThemedText>
             <Button title="Try again" onPress={retry} />
           </>
         )}
@@ -140,34 +67,39 @@ export function DemoSession({ sessionId }: { sessionId: string }) {
             <ThemedText type="subtitle" accessibilityRole="header">
               {state.view.session.title}
             </ThemedText>
-            <ThemedText>
-              {`${state.view.session.confirmedCount} of ${state.view.session.capacity} seats`}
-            </ThemedText>
+            {!cancelled && (
+              <ThemedText>
+                {`${state.view.session.confirmedCount} of ${state.view.session.capacity} seats`}
+              </ThemedText>
+            )}
 
-            {state.view.me && (
+            {cancelled && (
+              <ThemedText accessibilityLiveRegion="polite">This session was cancelled</ThemedText>
+            )}
+            {!cancelled && state.view.me && (
               <ThemedText accessibilityLiveRegion="polite">
                 {state.view.me.status === 'confirmed'
                   ? 'You are signed up.'
                   : `You are number ${state.view.me.waitlistPosition} on the waitlist`}
               </ThemedText>
             )}
-            {!state.writesOpen && (
+            {!cancelled && !state.writesOpen && (
               <ThemedText themeColor="textSecondary">
                 Sign-ups are switched off on this public demo
               </ThemedText>
             )}
-            {state.writesOpen && !state.view.me && (
+            {canWrite && !state.view.me && (
               <Button
                 title={sending ? 'Signing up...' : isFull(state.view) ? 'Join the waitlist' : 'Sign up'}
                 disabled={sending}
-                onPress={() => run(sendSignup)}
+                onPress={() => run('signup')}
               />
             )}
-            {state.writesOpen && state.view.me && (
+            {canWrite && state.view.me && (
               <Button
                 title={sending ? 'Cancelling...' : 'Cancel my spot'}
                 disabled={sending}
-                onPress={() => run(sendCancel)}
+                onPress={() => run('cancel')}
               />
             )}
             {problem && <ThemedText accessibilityRole="alert">{problem}</ThemedText>}

@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { sessionViewSchema } from "@academy/shared";
 import { beforeAll, describe, expect, it } from "vitest";
 import app from "../src/index";
 import type { Bindings } from "../src/env";
@@ -23,6 +24,7 @@ beforeAll(async () => {
     `INSERT INTO sessions (id, event_id, title, starts_at, ends_at, capacity, status) VALUES
      ('route-open', 'test-event', 'Open', 1000, 2000, 5, 'published'),
      ('route-overlap', 'test-event', 'Overlaps with Open', 1500, 2500, 5, 'published'),
+     ('route-cancelled', 'test-event', 'Called off', 7000, 8000, 5, 'cancelled'),
      ('route-draft', 'test-event', 'Not open yet', 5000, 6000, 5, 'draft')`,
   ).run();
 });
@@ -65,10 +67,33 @@ describe("signup answers", () => {
     expect(draft.status).toBe(409);
     expect(await draft.json()).toEqual({ error: "NOT_OPEN" });
 
+    const cancelled = await signup({ sessionId: "route-cancelled", userId: "u1" }, OPEN);
+    expect(cancelled.status).toBe(409);
+    expect(await cancelled.json()).toEqual({ error: "CANCELLED" });
+
     expect((await signup({ sessionId: "route-open", userId: "u1" }, OPEN)).status).toBe(201);
     const overlap = await signup({ sessionId: "route-overlap", userId: "u1" }, OPEN);
     expect(overlap.status).toBe(409);
     expect(await overlap.json()).toEqual({ error: "SCHEDULE_CONFLICT" });
+  });
+});
+
+describe("GET /api/demo/sessions/:id", () => {
+  const view = (id: string) => app.request(`/api/demo/sessions/${id}`, {}, CLOSED);
+
+  it.each([
+    ["route-open", "published"],
+    ["route-cancelled", "cancelled"],
+  ])("says that %s is %s", async (id, status) => {
+    const response = await view(id);
+    expect(response.status).toBe(200);
+    expect(sessionViewSchema.parse(await response.json()).session.status).toBe(status);
+  });
+
+  it("hides a draft: the answer is the same as for an unknown session", async () => {
+    const draft = await view("route-draft");
+    expect(draft.status).toBe(404);
+    expect(await draft.text()).toBe(await (await view("missing")).text());
   });
 });
 

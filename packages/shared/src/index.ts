@@ -30,6 +30,7 @@ export const sessionViewSchema = z.object({
   session: z.object({
     id: idSchema,
     title: z.string(),
+    status: z.enum(["published", "cancelled"]), // a draft is never sent out
     roomId: z.string().nullable(),
     startsAt: z.number(), // milliseconds since 1970, UTC
     endsAt: z.number(),

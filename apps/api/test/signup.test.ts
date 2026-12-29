@@ -140,6 +140,20 @@ describe("refusals", () => {
   });
 });
 
+it("refuses a cancelled session, also for someone who had a seat in it", async () => {
+  const sessionId = await makeSession(env.DB);
+  await signup(env.DB, { sessionId, userId: "had-a-seat" });
+  await env.DB.prepare("UPDATE sessions SET status = 'cancelled' WHERE id = ?1")
+    .bind(sessionId)
+    .run();
+  for (const userId of ["had-a-seat", "newcomer"]) {
+    expect(await signup(env.DB, { sessionId, userId })).toEqual({
+      outcome: "refused",
+      reason: "CANCELLED",
+    });
+  }
+});
+
 // The moment signups open is when most people press the button.
 it("gives the right reason when a session is published during the signup", async () => {
   const sessionId = await makeSession(env.DB);

@@ -39,7 +39,7 @@ Run these from the main folder.
 |---|---|
 | `npm run dev` | Builds the page and runs everything on http://localhost:8787. Run it again to see page changes |
 | `npm run dev:api` and `npm run dev:web` | For working on the page: run each in its own terminal, `dev:api` first, and open http://localhost:8081. Page changes show up as you save |
-| `npm run check` | Runs every check: secret guard, types, tests, web build and a full test of the running app. Run it before you push; GitHub runs it too |
+| `npm run check` | Runs every check: secret guard, types, server and page tests, web build and a full test of the running app. Run it before you push; GitHub runs it too |
 | `npm run seed` | Adds the demo data to your local database. Safe to run twice |
 | `npm run deploy:dev` | Puts the current code on the development site. See "Deploying" |
 
@@ -55,7 +55,7 @@ To start over with fresh demo data, stop the app, delete the folder `apps/api/.w
 | `apps/api` | The server (a Cloudflare Worker) and the database |
 | `packages/shared` | The data shapes that both of them use |
 
-`apps/api/src/registration/engine.ts` is the only place that may change who has a seat. Signing up, cancelling and moving people up from the waitlist all go through it. That is what keeps a session from being overbooked, so never write to the `registrations` table from anywhere else.
+`apps/api/src/registration/engine.ts` is the only place that may change who has a seat. Signing up, cancelling and moving people up from the waitlist all go through it. That is what keeps a session from being overbooked, so never write to the `registrations` table from anywhere else. Publishing a session and changing its number of seats go through it too, because both can give seats to people who are waiting.
 
 Plans and decisions are in `.planning`. The reason for choosing the database is in `.planning/PROJECT.md`, under Key Decisions.
 

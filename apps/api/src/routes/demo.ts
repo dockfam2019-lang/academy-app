@@ -31,11 +31,11 @@ export const demoRoutes = new Hono<{ Bindings: Bindings }>()
       const { userId } = c.req.valid("query");
 
       const session = await c.env.DB.prepare(
-        `SELECT id, title, room_id AS roomId, starts_at AS startsAt, ends_at AS endsAt,
+        `SELECT id, title, status, room_id AS roomId, starts_at AS startsAt, ends_at AS endsAt,
                 capacity, confirmed_count AS confirmedCount,
                 (SELECT COUNT(*) FROM registrations r
                  WHERE r.session_id = sessions.id AND r.status = 'waitlisted') AS waitlistCount
-         FROM sessions WHERE id = ?1`,
+         FROM sessions WHERE id = ?1 AND status <> 'draft'`,
       )
         .bind(id)
         .first<SessionView["session"]>();
