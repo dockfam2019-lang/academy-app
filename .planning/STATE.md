@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Roadmap and state initialized
-last_updated: "2026-12-29T18:26:30.544Z"
-last_activity: 2026-12-29 -- Phase 01 execution started
+stopped_at: Completed 01-01-PLAN.md
+last_updated: "2026-12-29T18:34:25.701Z"
+last_activity: 2026-12-29
 progress:
   total_phases: 11
   completed_phases: 0
   total_plans: 8
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-12-29)
 ## Current Position
 
 Phase: 01 (Foundation and Data-Layer Spike) — EXECUTING
-Plan: 1 of 8
-Status: Executing Phase 01
-Last activity: 2026-12-29 -- Phase 01 execution started
+Plan: 2 of 8
+Status: Ready to execute
+Last activity: 2026-12-29
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [█░░░░░░░░░] 13%
 
 ## Performance Metrics
 
@@ -52,6 +52,7 @@ Progress: [░░░░░░░░░░] 0%
 - Trend: -
 
 *Updated after each plan completion*
+| Phase 01 P01 | 7min | 4 tasks | 60 files |
 
 ## Accumulated Context
 
@@ -64,6 +65,8 @@ Recent decisions affecting current work:
 - [Roadmap]: Stack per research is Expo + Expo Router (web first, iOS last), a Cloudflare Worker with Hono, Better Auth email OTP, and Drizzle. The database (D1 vs Postgres via Hyperdrive) is decided in Phase 1.
 - [Roadmap]: All seat changes (signup, cancel, promote, capacity change, removal, account deletion, session cancel) go through one registration engine. Side effects go through an outbox.
 - [Roadmap]: Event Readiness (Phase 10) is a gate before the iOS phase and before any real event.
+- [Phase 01]: wrangler is pinned to exactly 4.177.0; seat changes go only through apps/api/src/registration/engine.ts, with counts kept by D1 triggers
+- [Phase 01]: PLAT-01 stays pending until plan 01-08 writes the documented dev setup
 
 ### Pending Todos
 
@@ -88,6 +91,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-12-29
-Stopped at: Roadmap and state initialized
+Last session: 2026-12-29T18:34:25.692Z
+Stopped at: Completed 01-01-PLAN.md
 Resume file: None
