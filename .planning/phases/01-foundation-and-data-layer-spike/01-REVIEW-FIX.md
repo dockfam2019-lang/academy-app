@@ -35,7 +35,7 @@ Every behavior fix started with a test that failed on the old code.
 
 ## What changed
 
-**Secret guard.** `scripts/check-names.sh` holds the one list of forbidden names. The commit hook and CI both use it. CI runs `scripts/scan-history.sh`, and the guard test runs that same command on binary, empty, renamed, deleted and merged files, on other branches, and on names with spaces and line breaks. `.gitignore` still needs its own copy of the names; the test checks that it covers every one.
+**Secret guard.** `scripts/check-names.sh` holds the one list of forbidden names. The commit hook and CI both use it. CI runs `scripts/scan-history.sh`, and the guard test runs that same command on binary, empty, renamed, deleted and merged files, on other branches, and on names with spaces and line breaks. `.gitignore` still needs its own copy of the names; the test checks that it covers every one. The first CI run (52598561258) failed on that test: capital letters matter on Linux, so names like `PEOPLE.CSV` were blocked but not ignored there. `.gitignore` now lists them, and the test is case-sensitive on every computer.
 
 The file name rules in `.gitleaks.toml` were removed, because they missed binary files and were a second list to maintain.
 

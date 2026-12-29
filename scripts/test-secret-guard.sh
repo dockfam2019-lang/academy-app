@@ -220,7 +220,8 @@ for name in "${blocked_names[@]}"; do
   reset_repo "$base"
   write_file "$name" "harmless text"
   result="added"
-  git add -- "$name" > "$tmp/out" 2>&1 || result="ignored"
+  # Upper and lower case differ on Linux but not on a Mac. Test the strict way.
+  git -c core.ignorecase=false add -- "$name" > "$tmp/out" 2>&1 || result="ignored"
   report "$result" "ignored" "[gitignore] $name"
 done
 
