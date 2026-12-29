@@ -58,7 +58,7 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 01-04-PLAN.md (wave 4) — 200-person signup burst, waitlist view and room-overlap rejection
+- [x] 01-04-PLAN.md (wave 4) — 200-person signup burst, waitlist view and room-overlap rejection
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
@@ -252,7 +252,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Foundation and Data-Layer Spike | 3/8 | In Progress|  |
+| 1. Foundation and Data-Layer Spike | 4/8 | In Progress|  |
 | 2. Accounts, Roles and Events | 0/TBD | Not started | - |
 | 3. Venue, Sessions and Speakers | 0/TBD | Not started | - |
 | 4. Schedule Builder and Publishing | 0/TBD | Not started | - |
