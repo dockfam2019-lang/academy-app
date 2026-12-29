@@ -117,6 +117,13 @@ Plans:
 **Mode:** mvp
 **Depends on**: Phase 3
 **Requirements**: SCHED-01, SCHED-02, SCHED-03, SCHED-04
+**Planning note** (Phase 1 review, WR-02): The user must decide what happens when changing a session would give one person two seats at the same time. Do this before building session editing; it also applies to Phase 8. The database rechecks the room, but not the people. Two ways it happens:
+
+  - Move: a person has seats in back-to-back sessions A and B, and A's end time moves into B. They are confirmed in both
+  - Restore: a person has a seat in A, A is cancelled, they sign up for B at the same time, and A is published again. They are confirmed in both
+
+  Options: refuse the change, or allow it and tell the affected people. Then put every session change in one engine function that finds the affected people in the same batch, never a plain `UPDATE sessions`. Until then `publishSession` refuses a cancelled session. Publish drafts only through `publishSession`, which gives free seats to the waitlist first
+
 **Success Criteria** (what must be TRUE):
 
   1. Organizer can place sessions into rooms and time slots from a schedule-builder screen
@@ -150,6 +157,7 @@ Plans:
 **Mode:** mvp
 **Depends on**: Phase 5
 **Requirements**: REG-01, REG-02, REG-03, REG-09
+**Planning note** (Phase 1 review, IN-04): The demo page loads its state once, so someone promoted while it is open keeps seeing their old waitlist number. Refetch on focus and on a timer, with react-query as the stack notes plan
 **Success Criteria** (what must be TRUE):
 
   1. Attendee can sign up for a session from its page, see it added to their agenda, and the confirmed count never exceeds capacity under many simultaneous signups
@@ -167,7 +175,12 @@ Plans:
 **Mode:** mvp
 **Depends on**: Phase 6
 **Requirements**: REG-04, REG-05, REG-06, REG-07, REG-08, REG-10, SCHED-05, AUTH-04, NOTIF-01
-**Planning note**: Fix the stranded-seat gap: a skipped waitlister is not offered the free seat after their conflict clears. See Blockers/Concerns in STATE.md
+**Planning note**: Fix the stranded-seat gap: a skipped waitlister is not offered the free seat after their conflict clears. See Blockers/Concerns in STATE.md. From the Phase 1 review:
+
+  - IN-02: cancel names the person and session, not the registration. In the order sign up, cancel, sign up again, a late copy of the first cancel removes the new signup. Accept an optional `registrationId` in `cancel`, match on it, and return that id in the session view
+  - IN-03: a waitlisted person with a seat elsewhere at the same time sees "You are number 1 on the waitlist" but will be skipped. Return a `hasConflict` value with the position and explain it on the page
+  - WR-01: deleting a registration gives the seat back but promotes nobody. Account deletion must cancel through the engine first
+
 **Success Criteria** (what must be TRUE):
 
   1. When a session is full, an attendee joins the waitlist and sees their position. When someone cancels, the first eligible waitlister is promoted in the same step and receives an email
