@@ -1,15 +1,6 @@
 // Shared helpers for the tests that race for seats and rooms.
 import { expect } from "vitest";
-
-export type NewSession = {
-  id: string;
-  title: string;
-  eventId: string;
-  roomId: string | null;
-  startsAt: number;
-  endsAt: number;
-  capacity: number;
-};
+import { createSession, type NewSession } from "../src/sessions/create";
 
 /** Adds a session and returns its id. Without a roomId it cannot clash with another session. */
 export async function makeSession(db: D1Database, overrides: Partial<NewSession> = {}) {
@@ -23,13 +14,8 @@ export async function makeSession(db: D1Database, overrides: Partial<NewSession>
     capacity: 30,
     ...overrides,
   };
-  await db
-    .prepare(
-      `INSERT INTO sessions (id, event_id, title, room_id, starts_at, ends_at, capacity)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
-    )
-    .bind(s.id, s.eventId, s.title, s.roomId, s.startsAt, s.endsAt, s.capacity)
-    .run();
+  const result = await createSession(db, s);
+  if (!result.ok) throw new Error(`could not create ${s.id}: ${result.reason}`);
   return s.id;
 }
 

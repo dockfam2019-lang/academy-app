@@ -3,10 +3,11 @@
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { z } from "zod";
-import { idSchema, type SessionView, signupRequestSchema } from "@academy/shared";
+import { idSchema, newSessionSchema, type SessionView, signupRequestSchema } from "@academy/shared";
 import type { Bindings } from "../env";
 import { requireDemoWrites } from "../gate";
 import { type RegStatus, signup } from "../registration/engine";
+import { createSession } from "../sessions/create";
 
 const INVALID = { error: "INVALID_REQUEST" } as const;
 
@@ -50,6 +51,17 @@ export const demoRoutes = new Hono<{ Bindings: Bindings }>()
         : null;
 
       return c.json({ session, me } satisfies SessionView, 200);
+    },
+  )
+  .post(
+    "/sessions",
+    requireDemoWrites, // first, so a closed route reveals nothing
+    zValidator("json", newSessionSchema, (result, c) => {
+      if (!result.success) return c.json(INVALID, 400);
+    }),
+    async (c) => {
+      const result = await createSession(c.env.DB, c.req.valid("json"));
+      return result.ok ? c.json({ id: result.id }, 201) : c.json({ error: result.reason }, 409);
     },
   )
   .post(
