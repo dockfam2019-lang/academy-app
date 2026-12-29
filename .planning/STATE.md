@@ -97,7 +97,7 @@ None yet.
 - Policy defaults to confirm before Phases 6, 7 and 9: block overlapping signups, skip conflicted waitlisters, promotion cutoff before start, walk-ins allowed and flagged, refuse capacity cuts below the confirmed count.
 - Bryan approved using their own Cloudflare account for now (2026-12-29); Phase 1 puts fake data only on it. Recommended: move to an academy-owned account before real attendee emails are stored (Phase 2). The Apple account should also be the academy's.
 - Bryan plans to buy a domain (name not chosen). It is needed before sign-in emails send from it in Phase 2.
-- The next event date and registration-open date are unknown. They set the iOS submission deadline (4-6 weeks before the event).
+- The next event is about 3 weeks after 2026-12-29 (around 2027-01-19; exact date and registration-open date still needed). Not yet confirmed whether the app must be used for it. The iOS app needs 4-6 weeks for the App Store, so it cannot make this event; the web app might.
 
 ## Deferred Items
 
