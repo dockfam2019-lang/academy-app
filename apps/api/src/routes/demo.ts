@@ -7,6 +7,7 @@ import {
   cancelRequestSchema,
   idSchema,
   newSessionSchema,
+  type ScheduleView,
   type SessionView,
   signupRequestSchema,
 } from "@academy/shared";
@@ -17,7 +18,44 @@ import { createSession } from "../sessions/create";
 
 const INVALID = { error: "INVALID_REQUEST" } as const;
 
+type ScheduleRow = SessionView["session"] & {
+  myStatus: RegStatus | null;
+  waitlistPosition: number | null;
+};
+
 export const demoRoutes = new Hono<{ Bindings: Bindings }>()
+  .get(
+    "/schedule",
+    zValidator("query", z.object({ userId: idSchema.optional() }), (result, c) => {
+      if (!result.success) return c.json(INVALID, 400);
+    }),
+    async (c) => {
+      const { results } = await c.env.DB.prepare(
+        `SELECT s.id, s.title, s.status, s.room_id AS roomId, s.starts_at AS startsAt,
+                s.ends_at AS endsAt, s.capacity, s.confirmed_count AS confirmedCount,
+                (SELECT COUNT(*) FROM registrations w
+                 WHERE w.session_id = s.id AND w.status = 'waitlisted') AS waitlistCount,
+                me.status AS myStatus,
+                CASE WHEN me.status = 'waitlisted' THEN
+                  (SELECT COUNT(*) FROM registrations w
+                   WHERE w.session_id = s.id AND w.status = 'waitlisted'
+                     AND w.seq <= me.seq) END AS waitlistPosition
+         FROM sessions s
+         LEFT JOIN registrations me
+           ON me.session_id = s.id AND me.user_id = ?1 AND me.status <> 'cancelled'
+         WHERE s.event_id = 'demo-event' AND s.status <> 'draft'
+         ORDER BY s.starts_at, s.room_id`,
+      )
+        .bind(c.req.valid("query").userId ?? null)
+        .all<ScheduleRow>();
+
+      const sessions = results.map(({ myStatus, waitlistPosition, ...session }) => ({
+        session,
+        me: myStatus && { status: myStatus, waitlistPosition },
+      }));
+      return c.json({ sessions } satisfies ScheduleView, 200);
+    },
+  )
   .get(
     "/sessions/:id",
     zValidator("param", z.object({ id: idSchema }), (result, c) => {

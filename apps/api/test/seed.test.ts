@@ -24,5 +24,18 @@ it("only uses made-up attendee names", () => {
 
 it("marks every session as a demo", () => {
   expect(FAKE_SESSIONS.length).toBeGreaterThan(0);
-  for (const session of FAKE_SESSIONS) expect(session.title).toMatch(/^Demo:/);
+  for (const session of FAKE_SESSIONS) {
+    expect(session.id).toMatch(/^demo-/);
+    expect(session.eventId).toBe("demo-event");
+  }
+});
+
+it("never puts one attendee in two sessions at the same time", () => {
+  for (const a of FAKE_SESSIONS) {
+    for (const b of FAKE_SESSIONS) {
+      if (a.id >= b.id || a.startsAt >= b.endsAt || b.startsAt >= a.endsAt) continue;
+      const end = (s: typeof a) => s.firstAttendee + s.confirmed + s.waitlisted;
+      expect(end(a) <= b.firstAttendee || end(b) <= a.firstAttendee, `${a.id} and ${b.id}`).toBe(true);
+    }
+  }
 });

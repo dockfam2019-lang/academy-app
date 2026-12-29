@@ -2,6 +2,7 @@
 // be tested without a browser: see test/demo-api.test.mjs.
 import {
   type CancelRequest,
+  scheduleViewSchema,
   type SessionView,
   sessionViewSchema,
   type SignupRequest,
@@ -59,7 +60,31 @@ export async function loadPage(sessionId: string): Promise<PageState> {
   return { kind: 'failed', message: 'Could not load this session.' };
 }
 
-type Action = 'signup' | 'cancel';
+export type ScheduleState =
+  | { kind: 'loading' }
+  | { kind: 'failed' }
+  | { kind: 'ready'; sessions: SessionView[]; writesOpen: boolean };
+
+export async function loadSchedule(): Promise<ScheduleState> {
+  try {
+    const [schedule, health] = await Promise.all([
+      request(`/api/demo/schedule?userId=${DEMO_USER_ID}`),
+      request('/api/health'),
+    ]);
+    if (schedule.ok && health.ok) {
+      return {
+        kind: 'ready',
+        sessions: scheduleViewSchema.parse(schedule.body).sessions,
+        writesOpen: (health.body as { demoWrites?: boolean } | null)?.demoWrites === true,
+      };
+    }
+  } catch {
+    // Same as above: nothing useful arrived.
+  }
+  return { kind: 'failed' };
+}
+
+export type Action = 'signup' | 'cancel';
 
 const TEXT = {
   signup: {

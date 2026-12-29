@@ -1,5 +1,5 @@
-// Loads the made-up demo data into the database. Safe to run again: rows that
-// already exist are left alone.
+// Loads the made-up demo data into the database. Safe to run again: only
+// the titles and rooms of rows that already exist are brought up to date.
 //   node scripts/seed.mjs                      your local database
 //   node scripts/seed.mjs --persist-to <dir>   a local database in another folder
 //   node scripts/seed.mjs --remote             the deployed dev database
@@ -20,10 +20,10 @@ const sessionRows = FAKE_SESSIONS.map((s) =>
   row([s.id, s.eventId, s.title, s.roomId, "published", s.startsAt, s.endsAt, s.capacity]),
 );
 
-// Attendee 1 upwards gets a seat; the next ones after that are on the waitlist.
+// The first attendees get a seat; the next ones after that are on the waitlist.
 const registrationRows = FAKE_SESSIONS.flatMap((s) =>
   Array.from({ length: s.confirmed + s.waitlisted }, (_, i) => {
-    const attendee = makeFakeAttendee(i + 1);
+    const attendee = makeFakeAttendee(s.firstAttendee + i);
     const status = i < s.confirmed ? "confirmed" : "waitlisted";
     return row([`${s.id}-${attendee.id}`, s.id, attendee.id, status, Date.UTC(2027, 0, 1) + i]);
   }),
@@ -32,7 +32,7 @@ const registrationRows = FAKE_SESSIONS.flatMap((s) =>
 // The seat counts are not written here: the database triggers count the rows.
 const sql = `
 INSERT INTO sessions (id, event_id, title, room_id, status, starts_at, ends_at, capacity)
-VALUES ${sessionRows.join(", ")} ON CONFLICT DO NOTHING;
+VALUES ${sessionRows.join(", ")} ON CONFLICT (id) DO UPDATE SET title = excluded.title, room_id = excluded.room_id;
 INSERT INTO registrations (id, session_id, user_id, status, created_at)
 VALUES ${registrationRows.join(", ")} ON CONFLICT DO NOTHING;`;
 

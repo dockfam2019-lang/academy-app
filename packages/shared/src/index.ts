@@ -47,7 +47,11 @@ export const sessionViewSchema = z.object({
     .nullable(),
 });
 
+/** Every session of the event, in time order, with the visitor's own status. */
+export const scheduleViewSchema = z.object({ sessions: z.array(sessionViewSchema) });
+
 export type SignupRequest = z.infer<typeof signupRequestSchema>;
 export type CancelRequest = z.infer<typeof cancelRequestSchema>;
 export type NewSession = z.infer<typeof newSessionSchema>;
 export type SessionView = z.infer<typeof sessionViewSchema>;
+export type ScheduleView = z.infer<typeof scheduleViewSchema>;
