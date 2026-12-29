@@ -89,6 +89,7 @@ RETURNING id`;
 //   time. They stay on the waitlist and keep their place in line.
 // - LIMIT is the number of free seats. Keep the max(0, ...): SQLite reads a
 //   negative limit as "no limit", which would promote the whole waitlist.
+//   coalesce(..., 0) covers an unknown session, where an empty limit is an error.
 const FILL_FREE_SEATS = `
 UPDATE registrations SET status = 'confirmed', promoted_at = ?2, last_op_id = ?3
 WHERE seq IN (
@@ -100,7 +101,7 @@ WHERE seq IN (
         AND x.status <> 'cancelled'
         AND x.starts_at < s.ends_at AND s.starts_at < x.ends_at)
   ORDER BY w.seq
-  LIMIT (SELECT max(0, capacity - confirmed_count) FROM sessions WHERE id = ?1))
+  LIMIT coalesce((SELECT max(0, capacity - confirmed_count) FROM sessions WHERE id = ?1), 0))
 RETURNING id, user_id`;
 
 // Write down each promotion from this operation, so a later phase can send a
@@ -142,4 +143,32 @@ export async function cancel(
     cancelled: (cancelled?.results.length ?? 0) > 0,
     promotedUserIds: promoted?.results.map((row) => row.user_id) ?? [],
   };
+}
+
+// Change the number of seats. ?1 session, ?2 new capacity. The not_overbooked
+// rule on the table refuses a number below the seats already taken.
+const UPDATE_CAPACITY = `UPDATE sessions SET capacity = ?2 WHERE id = ?1 RETURNING id`;
+
+/** Change how many seats a session has. New seats go to the people waiting. */
+export async function setCapacity(
+  db: D1Database,
+  input: { sessionId: string; capacity: number },
+): Promise<
+  | { ok: true; promotedUserIds: string[] }
+  | { ok: false; reason: "BELOW_CONFIRMED" | "NOT_FOUND" }
+> {
+  const { sessionId, capacity } = input;
+  try {
+    // If the first statement is refused, the whole batch is undone.
+    const [updated, promoted] = await db.batch<{ id: string; user_id: string }>([
+      db.prepare(UPDATE_CAPACITY).bind(sessionId, capacity),
+      ...fillStatements(db, sessionId, Date.now(), crypto.randomUUID()),
+    ]);
+    if (!updated?.results.length) return { ok: false, reason: "NOT_FOUND" };
+    return { ok: true, promotedUserIds: promoted?.results.map((row) => row.user_id) ?? [] };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    if (message.includes("not_overbooked")) return { ok: false, reason: "BELOW_CONFIRMED" };
+    throw error; // unexpected: do not hide it
+  }
 }

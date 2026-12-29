@@ -153,6 +153,15 @@ describe("POST /api/demo/cancel", () => {
     expect(await (await send()).json()).toEqual({ cancelled: false });
   });
 
+  it("answers cancelled false for a session that does not exist", async () => {
+    const response = await exports.default.fetch(
+      "http://test.local/api/demo/cancel",
+      post({ sessionId: "missing", userId: "seat" }),
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ cancelled: false });
+  });
+
   it("returns 400 for a bad body, and 404 first when demo writes are off", async () => {
     const bad = post({ sessionId: "x" });
     const open = { DB: env.DB, DEMO_WRITES: "on" };
