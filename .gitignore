@@ -91,3 +91,6 @@ expo-env.d.ts
 *.rar
 *.sql
 !apps/api/migrations/[0-9][0-9][0-9][0-9]_*.sql
+
+# Real event data (names of students and staff). Never leaves this computer.
+private/

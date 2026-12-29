@@ -3,10 +3,10 @@
 //   node scripts/seed.mjs                      your local database
 //   node scripts/seed.mjs --persist-to <dir>   a local database in another folder
 //   node scripts/seed.mjs --remote             the deployed dev database
-import { execFile } from "node:child_process";
-import { fileURLToPath } from "node:url";
-import { parseArgs, promisify } from "node:util";
+import { parseArgs } from "node:util";
 import { FAKE_SESSIONS, makeFakeAttendee } from "../src/seed/fake-data.ts";
+import { DEMO_VISITOR, SAMPLE_EVENT, SAMPLE_USERS } from "../src/seed/sample-event.ts";
+import { catalogSql, runSql } from "./event-sql.mjs";
 
 const { values: options } = parseArgs({
   options: { remote: { type: "boolean", default: false }, "persist-to": { type: "string" } },
@@ -36,20 +36,9 @@ VALUES ${sessionRows.join(", ")} ON CONFLICT (id) DO UPDATE SET title = excluded
 INSERT INTO registrations (id, session_id, user_id, status, created_at)
 VALUES ${registrationRows.join(", ")} ON CONFLICT DO NOTHING;`;
 
-const wrangler = fileURLToPath(
-  new URL("../../../node_modules/wrangler/bin/wrangler.js", import.meta.url),
-);
-const args = [wrangler, "d1", "execute", "academy-dev", options.remote ? "--remote" : "--local"];
-if (options.remote) args.push("--yes");
-if (options["persist-to"]) args.push("--persist-to", options["persist-to"]);
-args.push("--command", sql);
-
-try {
-  await promisify(execFile)(process.execPath, args, {
-    cwd: fileURLToPath(new URL("..", import.meta.url)),
-  });
-  console.log(`Demo data is ready (${options.remote ? "remote" : "local"} database).`);
-} catch (error) {
-  console.error(error.stderr || error.stdout || error.message);
-  process.exit(1);
-}
+const where = [options.remote ? "--remote" : "--local"];
+if (options["persist-to"]) where.push("--persist-to", options["persist-to"]);
+// Sort 100: a real event on this computer comes first.
+const event = catalogSql("demo-event", { ...SAMPLE_EVENT, users: [DEMO_VISITOR, ...SAMPLE_USERS] }, 100);
+await runSql([sql, ...event], where);
+console.log(`Demo data is ready (${options.remote ? "remote" : "local"} database).`);

@@ -4,7 +4,7 @@
 // and that silently drops the triggers. See 0002_session_rules.sql for how to do
 // it safely. test/schema-guard.test.ts fails if a trigger goes missing.
 import { sql } from "drizzle-orm";
-import { check, index, integer, sqliteTable, text, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { check, index, integer, primaryKey, sqliteTable, text, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const sessions = sqliteTable(
   "sessions",
@@ -67,4 +67,22 @@ export const outbox = sqliteTable(
     opId: text("op_id").notNull(),
   },
   (t) => [unique("outbox_once").on(t.kind, t.registrationId, t.opId)],
+);
+
+// Everything about an event that is not a seat: its name, types, venues, people,
+// sponsors, and the description and speakers of each session. One JSON document
+// per item. Its shape is checked by CATALOG in packages/shared before saving.
+export const catalog = sqliteTable(
+  "catalog",
+  {
+    eventId: text("event_id").notNull(),
+    kind: text("kind").notNull(),
+    id: text("id").notNull(),
+    sort: integer("sort").notNull().default(0),
+    data: text("data").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.eventId, t.kind, t.id] }),
+    check("catalog_json", sql`json_valid(data)`),
+  ],
 );

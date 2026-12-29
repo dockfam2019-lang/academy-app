@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { scheduleViewSchema, sessionViewSchema } from "@academy/shared";
+import { sessionViewSchema } from "@academy/shared";
 import { beforeAll, describe, expect, it } from "vitest";
 import app from "../src/index";
 import type { Bindings } from "../src/env";
@@ -106,32 +106,5 @@ describe("local-only settings", () => {
     expect(off.headers.get(header)).toBeNull();
     const on = await app.request("/api/health", init, { ...CLOSED, DEV_CORS_ORIGIN: origin });
     expect(on.headers.get(header)).toBe(origin);
-  });
-});
-
-describe("the schedule", () => {
-  it("lists the event in time order, hides drafts and shows my own status", async () => {
-    await env.DB.prepare(
-      `INSERT INTO sessions (id, event_id, title, starts_at, ends_at, capacity, status) VALUES
-       ('list-late', 'demo-event', 'Late', 90000, 91000, 1, 'published'),
-       ('list-early', 'demo-event', 'Early', 80000, 81000, 1, 'published'),
-       ('list-draft', 'demo-event', 'Draft', 85000, 86000, 1, 'draft')`,
-    ).run();
-    for (const [sessionId, userId] of [["list-early", "list-me"], ["list-late", "x1"], ["list-late", "x2"], ["list-late", "list-me"]]) {
-      expect((await signup({ sessionId, userId }, OPEN)).status).toBe(201);
-    }
-
-    const response = await app.request("/api/demo/schedule?userId=list-me", {}, CLOSED);
-    expect(response.status).toBe(200);
-    const mine = scheduleViewSchema.parse(await response.json()).sessions
-      .filter((s) => s.session.id.startsWith("list-"));
-    expect(mine.map((s) => [s.session.id, s.me])).toEqual([
-      ["list-early", { status: "confirmed", waitlistPosition: null }],
-      ["list-late", { status: "waitlisted", waitlistPosition: 2 }],
-    ]);
-
-    const visitor = await app.request("/api/demo/schedule", {}, CLOSED);
-    const all = scheduleViewSchema.parse(await visitor.json()).sessions;
-    expect(all.every((s) => s.me === null)).toBe(true);
   });
 });

@@ -113,3 +113,13 @@ Only needed if you look after the development site.
 3. Run `npm run deploy:dev`. It first checks that you are logged in to the right account.
 
 Sign-ups are switched off on the development site, because nobody can log in yet. Leave them off, and keep real attendee data out of it until accounts exist.
+
+## The real event
+
+The real schedule has real names in it, so it never goes to GitHub. It lives in `apps/api/private/`, which Git ignores.
+
+- `node apps/api/scripts/parse-event.mjs <file.md>` turns the written schedule into `private/event.json`.
+- `npm run event` loads it into the database on this computer. `npm run dev` does this for you.
+- `npm run event -- --reset` starts over. It deletes every edit and sign-up for that event.
+
+Without that file, the app shows a made-up sample event.

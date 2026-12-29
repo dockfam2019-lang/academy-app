@@ -16,6 +16,7 @@ while IFS= read -r -d '' path; do
   if [[ "$path" =~ $migration ]]; then continue; fi
 
   reason=""
+  case "/$path" in */private/*) reason="the private folder holds real names" ;; esac
   shopt -s nocasematch
   case "$name" in
     .env | .env.* | *.env | .envrc | .dev.vars | .dev.vars.* | *.p8 | *.p12 | *.pfx | *.pem | *.key | \

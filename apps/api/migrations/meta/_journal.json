@@ -22,6 +22,13 @@
       "when": 1798572540511,
       "tag": "0002_session_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798576806550,
+      "tag": "0003_event_catalog",
+      "breakpoints": true
     }
   ]
 }

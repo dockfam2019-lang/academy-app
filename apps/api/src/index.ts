@@ -3,6 +3,7 @@ import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
 import type { Bindings } from "./env";
 import { demoRoutes } from "./routes/demo";
+import { eventRoutes } from "./routes/event";
 
 const app = new Hono<{ Bindings: Bindings }>();
 
@@ -16,7 +17,8 @@ app.use("/api/*", async (c, next) => {
 
 const routes = app
   .get("/api/health", (c) => c.json({ ok: true, demoWrites: c.env.DEMO_WRITES === "on" }))
-  .route("/api/demo", demoRoutes);
+  .route("/api/demo", demoRoutes)
+  .route("/api/event", eventRoutes);
 
 app.notFound((c) => c.json({ error: "NOT_FOUND" }, 404));
 

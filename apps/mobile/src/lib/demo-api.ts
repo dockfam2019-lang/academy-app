@@ -2,7 +2,8 @@
 // be tested without a browser: see test/demo-api.test.mjs.
 import {
   type CancelRequest,
-  scheduleViewSchema,
+  type EventView,
+  eventViewSchema,
   type SessionView,
   sessionViewSchema,
   type SignupRequest,
@@ -12,7 +13,7 @@ import {
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? '';
 
 // There are no accounts yet, so every visitor shares this made-up person.
-const DEMO_USER_ID = 'demo-visitor';
+export const DEMO_USER_ID = 'demo-visitor';
 
 // How long to wait for an answer before giving up on it.
 const TIMEOUT_MS = 10_000;
@@ -60,28 +61,46 @@ export async function loadPage(sessionId: string): Promise<PageState> {
   return { kind: 'failed', message: 'Could not load this session.' };
 }
 
-export type ScheduleState =
+export type EventState =
   | { kind: 'loading' }
   | { kind: 'failed' }
-  | { kind: 'ready'; sessions: SessionView[]; writesOpen: boolean };
+  | { kind: 'ready'; view: EventView };
 
-export async function loadSchedule(): Promise<ScheduleState> {
+export async function loadEvent(): Promise<EventState> {
   try {
-    const [schedule, health] = await Promise.all([
-      request(`/api/demo/schedule?userId=${DEMO_USER_ID}`),
-      request('/api/health'),
-    ]);
-    if (schedule.ok && health.ok) {
-      return {
-        kind: 'ready',
-        sessions: scheduleViewSchema.parse(schedule.body).sessions,
-        writesOpen: (health.body as { demoWrites?: boolean } | null)?.demoWrites === true,
-      };
-    }
+    const answer = await request(`/api/event?userId=${DEMO_USER_ID}`);
+    if (answer.ok) return { kind: 'ready', view: eventViewSchema.parse(answer.body) };
   } catch {
     // Same as above: nothing useful arrived.
   }
   return { kind: 'failed' };
+}
+
+export const calendarUrl = (mine: boolean) =>
+  `${API_URL}/api/event/calendar.ics${mine ? `?mine=1&userId=${DEMO_USER_ID}` : ''}`;
+
+export type Saved = { ok: true; clashes?: number } | { ok: false; error: string; fields?: string[] };
+
+/** Saves, deletes or sends something else than a sign-up. Path starts after /api/event. */
+export async function save(method: 'PUT' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<Saved> {
+  try {
+    const answer = await request(`/api/event${path}`, {
+      method,
+      headers: { 'content-type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const data = answer.body as { error?: string; fields?: string[]; clashes?: number } | null;
+    if (answer.ok) return { ok: true, clashes: data?.clashes };
+    return { ok: false, error: data?.error ?? 'FAILED', fields: data?.fields };
+  } catch {
+    return { ok: false, error: 'NO_ANSWER' };
+  }
+}
+
+export type Message = { id: string; name: string; reply: string; text: string };
+export async function loadMessages(): Promise<Message[]> {
+  const answer = await request('/api/event/admin/messages').catch(() => null);
+  return answer?.ok ? (answer.body as Message[]) : [];
 }
 
 export type Action = 'signup' | 'cancel';
@@ -108,7 +127,7 @@ type Outcome = { kind: 'saved' } | { kind: 'unsure' } | { kind: 'refused'; reaso
 async function send(action: Action, sessionId: string): Promise<Outcome> {
   try {
     const body: SignupRequest | CancelRequest = { sessionId, userId: DEMO_USER_ID };
-    const answer = await request(`/api/demo/${action}`, {
+    const answer = await request(`/api/event/${action}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
@@ -154,5 +173,11 @@ function refusal(reason: string | undefined, text: { refused: string }) {
   if (reason === 'SCHEDULE_CONFLICT') return 'You already have a session at that time';
   if (reason === 'NOT_OPEN') return 'This session is not open for sign-ups.';
   if (reason === 'CANCELLED') return 'This session was cancelled.';
+  if (reason === 'FROZEN') return 'Schedules are frozen. The event planner has paused changes for now.';
+  if (reason === 'PINNED') return 'The event planner set this session for you, so it cannot be changed here.';
+  if (reason === 'TICKET') return 'This session needs a ticket or registration. Contact the event planner.';
+  if (reason === 'STARTED') return 'This session has already started.';
+  if (reason === 'ENDED') return 'This session has already ended.';
+  if (reason === 'TYPE_LIMIT') return 'You have reached the limit for this type of session. Remove one to add another.';
   return text.refused;
 }
