@@ -5,7 +5,7 @@ useDefault = true
 [[rules]]
 id = "forbidden-secret-file"
 description = "Secret or key file must never be committed"
-path = '''(^|/)(\.env(\..+)?|\.dev\.vars(\..+)?|[^/]+\.(p8|p12|pem|mobileprovision))$'''
+path = '''(?i)(^|/)(\.env(\..+)?|\.dev\.vars(\..+)?|[^/]*\.(p8|p12|pem|key|mobileprovision))$'''
 [[rules.allowlists]]
 paths = ['''(^|/)\.(env|dev\.vars)\.example$''']
 

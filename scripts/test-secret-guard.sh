@@ -70,7 +70,7 @@ try_commit() {
 }
 
 real_path="$PATH"
-blocked_names=".env .env.production apps/api/.dev.vars AuthKey.p8 people.csv PEOPLE.CSV dump.sql apps/api/migrations/export.sql data.sqlite"
+blocked_names=".env .env.production apps/api/.dev.vars AuthKey.p8 server.key .ENV .ENV.PRODUCTION apps/api/.DEV.VARS AUTHKEY.P8 SERVER.KEY CERT.PEM people.csv PEOPLE.CSV dump.sql apps/api/migrations/export.sql data.sqlite"
 allowed_names="apps/api/migrations/0001_triggers.sql .dev.vars.example .env.example README.md"
 
 name_cases() { # label
@@ -119,6 +119,15 @@ for name in $blocked_names; do
   result="allowed"
   gitleaks git --staged --redact --no-banner > "$tmp/out" 2>&1 || result="blocked"
   report "$result" "blocked" "[gitleaks alone] $name"
+done
+
+for name in $allowed_names; do
+  reset_repo "$base"
+  write_file "$name" "harmless text"
+  git add -f -- "$name"
+  result="blocked"
+  gitleaks git --staged --redact --no-banner > "$tmp/out" 2>&1 && result="allowed"
+  report "$result" "allowed" "[gitleaks alone] $name"
 done
 
 for name in .env .dev.vars AuthKey.p8 people.csv; do
