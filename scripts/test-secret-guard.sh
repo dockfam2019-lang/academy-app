@@ -20,9 +20,8 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 repo="$tmp/repo"
 mkdir "$repo" "$tmp/fake-bin" && cd "$repo" || exit 1
 git init -q . || exit 1
-for item in .gitignore .gitleaks.toml .githooks; do
-  if [ -e "$root/$item" ]; then cp -R "$root/$item" .; fi
-done
+cp -R "$root/.gitignore" "$root/.gitleaks.toml" "$root/.githooks" . || exit 1
+mkdir scripts && cp "$root/scripts/check-names.sh" "$root/scripts/scan-history.sh" scripts/ || exit 1
 git config core.hooksPath .githooks
 git config user.name "Guard Test"
 git config user.email "guard-test@example.com"
@@ -36,6 +35,7 @@ chmod +x "$tmp/fake-bin/gitleaks"
 
 failures=0
 report() { # result, expected, label
+  set -- "$1" "$2" "${3//$'\n'/\\n}" # keep each result on one line
   if [ "$1" = "$2" ]; then
     echo "ok    $3: $1"
   else
@@ -69,15 +69,44 @@ try_commit() {
   fi
 }
 
+# The same command that .github/workflows/ci.yml runs.
+ci_command="bash scripts/scan-history.sh"
+ci_scan() { # text the output must contain when it blocks
+  if $ci_command > "$tmp/out" 2>&1; then
+    result="allowed"
+  elif grep -q "$1" "$tmp/out"; then
+    result="blocked"
+  else
+    result="error"
+  fi
+}
+
 real_path="$PATH"
-blocked_names=".env .env.production apps/api/.dev.vars AuthKey.p8 server.key .ENV .ENV.PRODUCTION apps/api/.DEV.VARS AUTHKEY.P8 SERVER.KEY CERT.PEM people.csv PEOPLE.CSV dump.sql apps/api/migrations/export.sql data.sqlite"
-allowed_names="apps/api/migrations/0001_triggers.sql .dev.vars.example .env.example README.md"
+blocked_names=(
+  .env .env.production prod.env .envrc apps/api/.dev.vars .ENV .ENV.PRODUCTION apps/api/.DEV.VARS
+  AuthKey.p8 server.key key.p12 key.pfx CERT.PEM app.jks upload.keystore id_rsa id_ed25519 id_ecdsa
+  people.csv PEOPLE.CSV people.tsv people.xls people.xlsx people.xlsm people.xlsb people.ods
+  people.numbers people.csv.gz people.csv.bak people.zip people.tar people.tgz people.7z
+  dump.sql dump.sql.gz apps/api/migrations/export.sql
+  data.db data.sqlite data.sqlite-wal data.sqlite-shm data.db-journal
+  "attendee list.csv" "folder with spaces/people.xlsx" $'two\nlines.csv' $'folder\nname/.env' "naïve.csv"
+)
+allowed_names=(
+  apps/api/migrations/0001_triggers.sql .dev.vars.example .env.example README.md
+  "notes with spaces.md" $'two\nlines.md' src/env.ts src/database.ts package.json
+)
+
+# Real files of these types are binary, and git treats those differently.
+write_binary() { # path
+  mkdir -p "$(dirname "$1")"
+  printf 'PK\003\004\000\001\377\000binary\000' > "$1"
+}
 
 name_cases() { # label
   local name
-  for name in $blocked_names; do
+  for name in "${blocked_names[@]}"; do
     reset_repo "$base"
-    write_file "$name" "harmless text"
+    write_binary "$name"
     git add -f -- "$name"
     try_commit
     report "$result" "blocked" "[$1] $name"
@@ -89,7 +118,7 @@ name_cases() { # label
   try_commit
   report "$result" "blocked" "[$1] empty people.csv"
 
-  for name in $allowed_names; do
+  for name in "${allowed_names[@]}"; do
     reset_repo "$base"
     write_file "$name" "harmless text"
     git add -- "$name" # no -f: .gitignore must let these through too
@@ -111,26 +140,83 @@ PATH="$tmp/fake-bin:$real_path"
 name_cases "hook alone"
 PATH="$real_path"
 
-# CI has no hook, so the gitleaks file rules must also work by themselves.
-for name in $blocked_names; do
+# CI is the only check when someone skips the hook, or uploads on github.com.
+result="missing"
+if grep -qxF "        run: $ci_command" "$root/.github/workflows/ci.yml"; then result="present"; fi
+report "$result" "present" "[CI] ci.yml runs $ci_command"
+
+forbidden="Forbidden file"
+for name in "${blocked_names[@]}"; do
   reset_repo "$base"
-  write_file "$name" "harmless text"
-  git add -f -- "$name"
-  result="allowed"
-  gitleaks git --staged --redact --no-banner > "$tmp/out" 2>&1 || result="blocked"
-  report "$result" "blocked" "[gitleaks alone] $name"
+  write_binary "$name"
+  git add -f -- "$name" && git commit -q --no-verify -m "test"
+  ci_scan "$forbidden"
+  report "$result" "blocked" "[CI] binary $name"
 done
 
-for name in $allowed_names; do
+for name in "${allowed_names[@]}"; do
   reset_repo "$base"
   write_file "$name" "harmless text"
-  git add -f -- "$name"
-  result="blocked"
-  gitleaks git --staged --redact --no-banner > "$tmp/out" 2>&1 && result="allowed"
-  report "$result" "allowed" "[gitleaks alone] $name"
+  git add -f -- "$name" && git commit -q --no-verify -m "test"
+  ci_scan "$forbidden"
+  report "$result" "allowed" "[CI] $name"
 done
 
-for name in .env .dev.vars AuthKey.p8 people.csv; do
+reset_repo "$base"
+write_file people.csv ""
+git add -f people.csv && git commit -q --no-verify -m "test"
+ci_scan "$forbidden"
+report "$result" "blocked" "[CI] empty people.csv"
+
+git rm -q people.csv && git commit -q --no-verify -m "removed again"
+ci_scan "$forbidden"
+report "$result" "blocked" "[CI] people.csv that a later commit deleted"
+
+reset_repo "$base"
+write_file notes.txt "the same content before and after"
+git add notes.txt && git commit -q --no-verify -m "test"
+git mv notes.txt people.csv && git commit -q --no-verify -m "rename"
+ci_scan "$forbidden"
+report "$result" "blocked" "[CI] notes.txt renamed to people.csv"
+
+# Leaves a merge open, so the next commit can add something of its own to it.
+start_merge() {
+  reset_repo "$base"
+  git checkout -q -B side "$base"
+  write_file side.md "side" && git add side.md && git commit -q --no-verify -m "side"
+  git checkout -q "$main"
+  write_file main.md "main" && git add main.md && git commit -q --no-verify -m "main"
+  git merge -q --no-ff --no-commit side > /dev/null 2>&1
+}
+main="$(git symbolic-ref --short HEAD)"
+
+start_merge
+git commit -q --no-verify -m "merge"
+ci_scan "$forbidden"
+report "$result" "allowed" "[CI] an ordinary merge commit"
+
+start_merge
+write_binary people.xlsx
+git add -f people.xlsx && git commit -q --no-verify -m "merge"
+result="no merge"
+if git rev-parse -q --verify HEAD^2 > /dev/null; then ci_scan "$forbidden"; fi
+report "$result" "blocked" "[CI] binary people.xlsx added inside a merge commit"
+
+# A file on a branch other than the one checked out.
+reset_repo "$base"
+git checkout -q -B side "$base"
+write_binary data.db && git add -f data.db && git commit -q --no-verify -m "side"
+git checkout -q "$main"
+ci_scan "$forbidden"
+report "$result" "blocked" "[CI] data.db on another branch"
+git branch -q -D side
+
+# With only part of the history there is nothing to say about the rest.
+git clone -q --depth 1 "file://$repo" "$tmp/shallow"
+(cd "$tmp/shallow" && $ci_command) > "$tmp/out" 2>&1 && result="allowed" || result="refused"
+report "$result" "refused" "[CI] a clone without the full history"
+
+for name in "${blocked_names[@]}"; do
   reset_repo "$base"
   write_file "$name" "harmless text"
   result="added"
@@ -150,6 +236,48 @@ result="hidden"
 if grep -q "$random" "$tmp/out"; then result="printed"; fi
 : > "$tmp/out"
 report "$result" "hidden" "[content] the token in the hook's message"
+
+leaks="leaks found"
+git commit -q --no-verify -m "test"
+ci_scan "$leaks"
+report "$result" "blocked" "[CI content] GitHub-style token in src/config.ts"
+
+# A comment must not be able to switch the scan off.
+reset_repo "$base"
+write_file src/config.ts "export const token = \"gh""p_${random}\"; // gitleaks:allow"
+git add src/config.ts
+try_commit
+report "$result" "blocked" "[content] token with a gitleaks:allow comment"
+git commit -q --no-verify -m "test"
+ci_scan "$leaks"
+report "$result" "blocked" "[CI content] token with a gitleaks:allow comment"
+
+start_merge
+write_file src/config.ts "export const token = \"gh""p_${random}\";"
+git add src/config.ts && git commit -q --no-verify -m "merge"
+ci_scan "$leaks"
+report "$result" "blocked" "[CI content] token added inside a merge commit"
+git branch -q -D side
+
+# Email addresses in the kinds of files an attendee export would be.
+person="made.up.person@not-a-real""-school.zz"
+for name in attendees.json attendees.txt apps/api/migrations/0002_people.sql; do
+  reset_repo "$base"
+  write_file "$name" "Made Up, $person"
+  git add -- "$name"
+  try_commit
+  report "$result" "blocked" "[content] email address in $name"
+  git commit -q --no-verify -m "test"
+  ci_scan "$leaks"
+  report "$result" "blocked" "[CI content] email address in $name"
+done
+for text in "test.attendee.001@example.com" "./assets/icon@2x.png" "expo@58.1.5"; do
+  reset_repo "$base"
+  write_file data.json "{\"value\": \"$text\"}"
+  git add data.json
+  try_commit
+  report "$result" "allowed" "[content] $text in data.json"
+done
 
 # Without gitleaks the hook must refuse, not skip the scan.
 if (PATH=/usr/bin:/bin; command -v gitleaks) >/dev/null 2>&1; then

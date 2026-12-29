@@ -30,8 +30,8 @@ jobs:
           tar -xzf gitleaks.tar.gz -C gitleaks-bin gitleaks
           echo "$RUNNER_TEMP/gitleaks-bin" >> "$GITHUB_PATH"
 
-      - name: Scan the full history for secrets
-        run: gitleaks git --redact
+      - name: Check every file name and scan the full history for secrets
+        run: bash scripts/scan-history.sh
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

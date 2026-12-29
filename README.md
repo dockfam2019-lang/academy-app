@@ -64,10 +64,10 @@ Plans and decisions are in `.planning`. The reason for choosing the database is 
 This repo is public. Anyone can read it, including everything that was ever in it.
 
 - Passwords, keys and tokens (`.env`, `.dev.vars`, `.p8` and similar files)
-- Attendee lists (`.csv`, Excel files)
+- Attendee lists (`.csv`, Excel and Numbers files), and archives that could hold them (`.zip`, `.gz`, `.bak`)
 - Database copies (`.sql`, `.dump`, `.sqlite`)
 
-A check runs on every commit and stops it if it finds one of these files, or text that looks like a password. If it stops you, take the file out with `git restore --staged <file>`. Do not get around it with `--no-verify`.
+A check runs on every commit and stops it if it finds one of these files, text that looks like a password, or an email address in a `.json`, `.txt` or `.sql` file. Addresses at `example.com` are fine. The list of file names is in `scripts/check-names.sh`. GitHub runs the same check on everything that was ever committed; `bash scripts/scan-history.sh` runs it on your computer. If it stops you, take the file out with `git restore --staged <file>`. Do not get around it with `--no-verify`.
 
 **If a secret gets out, cancel it at the provider first** (for example, delete the token in the Cloudflare dashboard) and make a new one. Deleting it from the repo is not enough, because copies may already exist.
 
