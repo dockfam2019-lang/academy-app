@@ -685,11 +685,11 @@ Moving to the academy account later means a new database ID and re-running migra
 | A7 | npm rejects `workspace:*` | Pattern 1 | None; `*` works either way |
 | A8 | Test config needs the assets directory to exist | Running the Spike | Minor setup fix |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Does deployed D1 match the local results?** Not tested here. Put the remote migration and a small smoke test early in the phase so surprises surface before the UI work.
-2. **Which account hosts the dev deployment after the spike?** Recommend option A for evidence, then the academy account. A lasting dev URL is not in the success criteria; the skeleton template accepts a documented local full-stack command.
-3. **Better Auth on D1 through Drizzle** is named in the roadmap's research flag but was not researched here, since accounts are Phase 2. If D1 wins, Phase 2 should confirm it first.
+1. **Does deployed D1 match the local results?** Not tested here. Put the remote migration and a small smoke test early in the phase so surprises surface before the UI work. **RESOLVED:** measured on deployed D1 by plan 01-03 (triggers and CHECK) and plan 01-06 (full runs with a computed verdict).
+2. **Which account hosts the dev deployment after the spike?** Recommend option A for evidence, then the academy account. A lasting dev URL is not in the success criteria; the skeleton template accepts a documented local full-stack command. **RESOLVED:** the user's own Cloudflare account, approved 2026-12-29, fake data only. Move to an academy account before real emails are stored.
+3. **Better Auth on D1 through Drizzle** is named in the roadmap's research flag but was not researched here, since accounts are Phase 2. If D1 wins, Phase 2 should confirm it first. **RESOLVED:** deferred to Phase 2. Recorded in SKELETON.md, and added to STATE.md by plan 01-07.
 
 ## Sources
 
