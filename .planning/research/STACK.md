@@ -88,7 +88,7 @@ The owner already runs a Cloudflare Workers app, so this reuses known tooling (w
 | **EAS CLI** (`eas-cli` 28.x) | Cloud iOS builds, App Store submission, OTA updates | Free plan: 15 iOS builds (low-priority queue), EAS Update to 1,000 MAU, Submit included. Enough for this project; Starter is $19/mo only if queue waits become painful near launch. |
 | **expo-dev-client** (~58.0.x) | Custom dev build on a real iPhone | Needed once native modules (camera, push) are added; Expo Go store build may lag SDK 58. |
 | **wrangler** 4.177.x | Local dev (`wrangler dev` with local D1), migrations, deploy, secrets | Secrets via `wrangler secret put` - **never in git** (public repo). |
-| **Vitest** 5.x + **@cloudflare/vitest-pool-workers** 0.23.x | Test Worker logic against real D1/DO bindings locally | Critical for the signup/waitlist logic - test concurrency and promotion rules here, not in production. |
+| **Vitest** 5.x + **@cloudflare/vitest-plugin** 1.13.x | Test Worker logic against real D1/DO bindings locally | Critical for the signup/waitlist logic - test concurrency and promotion rules here, not in production. Corrected 2026-12 in Phase 1: this replaces @cloudflare/vitest-pool-workers, which only accepts Vitest 4. |
 | **Drizzle Studio** (`drizzle-kit studio`) | Browse/edit DB data | Handy for a beginner to see what's in D1. |
 | **GitHub Actions** | Deploy Worker on push to main | Optional; `wrangler deploy` from laptop is fine early on. |
 | **pnpm or npm workspaces** | Monorepo: `apps/mobile` (Expo), `apps/api` (Worker), `packages/shared` (zod schemas, types) | Keep it to these three; no Turborepo/Nx needed at this size. |
@@ -102,6 +102,8 @@ The owner already runs a Cloudflare Workers app, so this reuses known tooling (w
 
 # --- Client (Expo, iOS + web) ---
 npx create-expo-app@latest apps/mobile          # SDK 58 template, includes expo-router + TS
+rm -rf apps/mobile/.git                         # Corrected 2026-12 in Phase 1: delete the nested repo before the first git add
+# Corrected 2026-12 in Phase 1: in apps/mobile/app.json change web.output from "server" to "single"
 cd apps/mobile
 npx expo install react-dom react-native-web @expo/metro-runtime
 npx expo install expo-secure-store expo-notifications expo-camera expo-device expo-constants expo-linking expo-web-browser expo-network expo-sqlite
@@ -115,7 +117,7 @@ npm install -D expo-dev-client eas-cli
 # --- Server (Cloudflare Worker) ---
 cd ../../apps/api
 npm install hono@^4.13 @hono/zod-validator zod better-auth @better-auth/expo drizzle-orm@^0.45.4
-npm install -D wrangler drizzle-kit@^0.31 @cloudflare/workers-types vitest @cloudflare/vitest-pool-workers typescript
+npm install -D wrangler drizzle-kit@^0.31 @cloudflare/workers-types vitest @cloudflare/vitest-plugin typescript  # Corrected 2026-12 in Phase 1: the Vitest package name
 ```
 
 Rule of thumb for the beginner: **inside the Expo app, always `npx expo install <pkg>`**, never plain `npm install`, for anything with native code. It picks the version that matches SDK 58.
@@ -135,8 +137,8 @@ Browser (Expo web SPA) ────┘                ├── /api/auth/*  -> 
                                             └── (later) Durable Object per event -> WebSocket live counts
 ```
 
-- **Web deploy:** `npx expo export -p web` -> `dist/` -> Worker `assets.directory`, with `not_found_handling = "single-page-application"` and `run_worker_first = ["/api/*"]`. One Worker, one domain, one deploy.
-- **Capacity + waitlist correctness (the stack implication):** D1 has no interactive transactions, but it serializes writes and `db.batch([...])` runs statements atomically. Enforce capacity with a single conditional statement (e.g. `INSERT ... SELECT ... WHERE (SELECT COUNT(*) FROM signups WHERE session_id=? AND status='confirmed') < capacity`) and do cancel+promote in one `batch`. This handles 1,000 people hitting "Sign up" in the same minute without overbooking and without a separate queue/lock service. Escalate to a per-session Durable Object only if testing shows contention issues (unlikely at this scale).
+- **Web deploy:** `npx expo export -p web` -> `dist/` -> Worker `assets.directory`, with `not_found_handling = "single-page-application"` and `run_worker_first = ["/api/*"]`. One Worker, one domain, one deploy. Corrected 2026-12 in Phase 1: the SDK 58 template sets `web.output` to `"server"` in `app.json`; it must be `"single"`.
+- **Capacity + waitlist correctness (the stack implication):** D1 has no interactive transactions, but it serializes writes and `db.batch([...])` runs statements atomically. Enforce capacity with a single conditional statement (e.g. `INSERT ... SELECT ... WHERE (SELECT COUNT(*) FROM signups WHERE session_id=? AND status='confirmed') < capacity`) and do cancel+promote in one `batch`. This handles 1,000 people hitting "Sign up" in the same minute without overbooking and without a separate queue/lock service. Escalate to a per-event Durable Object (Corrected 2026-12 in Phase 1: per event, because conflict checks span sessions) only if testing shows contention issues (unlikely at this scale).
 - **Roles:** Store per-event role assignments (organizer / check-in staff / speaker) in your own `event_roles` table keyed by user + event, rather than one global role, since the same person may be a speaker at one event and staff at another. Better Auth's `admin` plugin can cover the global "academy admin" flag.
 
 ---
@@ -210,7 +212,7 @@ Could it run on the Workers **Free** plan? Technically D1 and SQLite Durable Obj
 - Because polling at 5s is fine for counts, but a projector "live dashboard" looks better with push updates.
 
 **If an event ever exceeds ~5,000 attendees with a single hot session:**
-- Move seat allocation for that session into a per-session Durable Object (single-threaded, strongly consistent), writing results to D1.
+- Move seat allocation into a per-event Durable Object (single-threaded, strongly consistent), writing results to D1. Corrected 2026-12 in Phase 1: per event, not per session, because conflict checks span sessions.
 - Because D1's single-writer serialization becomes the bottleneck long before this project's 1,000-attendee ceiling.
 
 ---

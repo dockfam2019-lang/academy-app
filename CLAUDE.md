@@ -74,7 +74,7 @@ A conference and symposium organizer for the academy: one large event with many 
 | **EAS CLI** (`eas-cli` 28.x) | Cloud iOS builds, App Store submission, OTA updates | Free plan: 15 iOS builds (low-priority queue), EAS Update to 1,000 MAU, Submit included. Enough for this project; Starter is $19/mo only if queue waits become painful near launch. |
 | **expo-dev-client** (~58.0.x) | Custom dev build on a real iPhone | Needed once native modules (camera, push) are added; Expo Go store build may lag SDK 58. |
 | **wrangler** 4.177.x | Local dev (`wrangler dev` with local D1), migrations, deploy, secrets | Secrets via `wrangler secret put` - **never in git** (public repo). |
-| **Vitest** 5.x + **@cloudflare/vitest-pool-workers** 0.23.x | Test Worker logic against real D1/DO bindings locally | Critical for the signup/waitlist logic - test concurrency and promotion rules here, not in production. |
+| **Vitest** 5.x + **@cloudflare/vitest-plugin** 1.13.x | Test Worker logic against real D1/DO bindings locally | Critical for the signup/waitlist logic - test concurrency and promotion rules here, not in production. Corrected 2026-12 in Phase 1: this replaces @cloudflare/vitest-pool-workers, which only accepts Vitest 4. |
 | **Drizzle Studio** (`drizzle-kit studio`) | Browse/edit DB data | Handy for a beginner to see what's in D1. |
 | **GitHub Actions** | Deploy Worker on push to main | Optional; `wrangler deploy` from laptop is fine early on. |
 | **pnpm or npm workspaces** | Monorepo: `apps/mobile` (Expo), `apps/api` (Worker), `packages/shared` (zod schemas, types) | Keep it to these three; no Turborepo/Nx needed at this size. |
@@ -83,8 +83,9 @@ A conference and symposium organizer for the academy: one large event with many 
 # --- Client (Expo, iOS + web) ---
 # --- Server (Cloudflare Worker) ---
 ## How the pieces fit (stack-level, see ARCHITECTURE.md for detail)
-- **Web deploy:** `npx expo export -p web` -> `dist/` -> Worker `assets.directory`, with `not_found_handling = "single-page-application"` and `run_worker_first = ["/api/*"]`. One Worker, one domain, one deploy.
-- **Capacity + waitlist correctness (the stack implication):** D1 has no interactive transactions, but it serializes writes and `db.batch([...])` runs statements atomically. Enforce capacity with a single conditional statement (e.g. `INSERT ... SELECT ... WHERE (SELECT COUNT(*) FROM signups WHERE session_id=? AND status='confirmed') < capacity`) and do cancel+promote in one `batch`. This handles 1,000 people hitting "Sign up" in the same minute without overbooking and without a separate queue/lock service. Escalate to a per-session Durable Object only if testing shows contention issues (unlikely at this scale).
+- **Nested git repo:** `create-expo-app` makes its own `apps/mobile/.git`. Delete it before the first `git add`. Corrected 2026-12 in Phase 1.
+- **Web deploy:** `npx expo export -p web` -> `dist/` -> Worker `assets.directory`, with `not_found_handling = "single-page-application"` and `run_worker_first = ["/api/*"]`. One Worker, one domain, one deploy. Corrected 2026-12 in Phase 1: the SDK 58 template sets `web.output` to `"server"` in `app.json`; it must be `"single"`.
+- **Capacity + waitlist correctness (the stack implication):** D1 has no interactive transactions, but it serializes writes and `db.batch([...])` runs statements atomically. Enforce capacity with a single conditional statement (e.g. `INSERT ... SELECT ... WHERE (SELECT COUNT(*) FROM signups WHERE session_id=? AND status='confirmed') < capacity`) and do cancel+promote in one `batch`. This handles 1,000 people hitting "Sign up" in the same minute without overbooking and without a separate queue/lock service. Escalate to a per-event Durable Object (Corrected 2026-12 in Phase 1: per event, because conflict checks span sessions) only if testing shows contention issues (unlikely at this scale).
 - **Roles:** Store per-event role assignments (organizer / check-in staff / speaker) in your own `event_roles` table keyed by user + event, rather than one global role, since the same person may be a speaker at one event and staff at another. Better Auth's `admin` plugin can cover the global "academy admin" flag.
 ## Cost Model (why this beats Sched)
 | Item | Cost | Notes |
@@ -133,7 +134,7 @@ A conference and symposium organizer for the academy: one large event with many 
 - Because organizers use it on laptops only; it never needs to run natively.
 - Add one Durable Object per event using the WebSocket Hibernation API (or `partyserver`), and have the check-in endpoint notify it.
 - Because polling at 5s is fine for counts, but a projector "live dashboard" looks better with push updates.
-- Move seat allocation for that session into a per-session Durable Object (single-threaded, strongly consistent), writing results to D1.
+- Move seat allocation into a per-event Durable Object (single-threaded, strongly consistent), writing results to D1. Corrected 2026-12 in Phase 1: per event, not per session, because conflict checks span sessions.
 - Because D1's single-writer serialization becomes the bottleneck long before this project's 1,000-attendee ceiling.
 ## App Store Compliance Items That Affect the Stack
 | Requirement | Guideline | Stack implication | Confidence |

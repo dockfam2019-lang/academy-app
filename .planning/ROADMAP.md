@@ -167,6 +167,7 @@ Plans:
 **Mode:** mvp
 **Depends on**: Phase 6
 **Requirements**: REG-04, REG-05, REG-06, REG-07, REG-08, REG-10, SCHED-05, AUTH-04, NOTIF-01
+**Planning note**: Fix the stranded-seat gap: a skipped waitlister is not offered the free seat after their conflict clears. See Blockers/Concerns in STATE.md
 **Success Criteria** (what must be TRUE):
 
   1. When a session is full, an attendee joins the waitlist and sees their position. When someone cancels, the first eligible waitlister is promoted in the same step and receives an email

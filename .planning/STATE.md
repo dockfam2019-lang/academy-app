@@ -67,7 +67,7 @@ Decisions are logged in PROJECT.md Key Decisions table.
 Recent decisions affecting current work:
 
 - [Roadmap]: Speaker proposals (CFP) moved to v2. Organizers create sessions directly in Phase 3.
-- [Roadmap]: Stack per research is Expo + Expo Router (web first, iOS last), a Cloudflare Worker with Hono, Better Auth email OTP, and Drizzle. The database (D1 vs Postgres via Hyperdrive) is decided in Phase 1.
+- [Roadmap]: Stack per research is Expo + Expo Router (web first, iOS last), a Cloudflare Worker with Hono, Better Auth email OTP, and Drizzle. The database was decided in Phase 1 (see below).
 - [Roadmap]: All seat changes (signup, cancel, promote, capacity change, removal, account deletion, session cancel) go through one registration engine. Side effects go through an outbox.
 - [Roadmap]: Event Readiness (Phase 10) is a gate before the iOS phase and before any real event.
 - [Phase 01]: wrangler is pinned to exactly 4.177.0; seat changes go only through apps/api/src/registration/engine.ts, with counts kept by D1 triggers
@@ -78,6 +78,7 @@ Recent decisions affecting current work:
 - [Phase 01]: 200 parallel local signups fill exactly 30 of 30 seats with the engine unchanged; the naive control confirms all 200. PLAT-03 stays pending until deployed runs and the recorded decision (plans 06 and 07)
 - [Phase 01]: Cancel, promotion and capacity changes share one fill step in the engine; 10 parallel local cancels give 10 FIFO promotions with conflict-skip. The research version of the fill SQL errors for an unknown session; use the engine's
 - [Phase 01]: Deployed D1 passed three clean runs (commit d0cb179): 30 of 200 confirmed, 10 promotions in order, signup p95 at most 480 ms, no failed requests. Verdict PASS in 01-SPIKE-RESULTS.md; plan 01-07 records the database decision
+- [Phase 01]: Database decided: Cloudflare D1, with seat rules in SQL batches and triggers. Fallbacks in order: per-event Durable Object on D1, then Postgres via Hyperdrive. Limits of the evidence: about 10 signups overlapped at the database, one Mac and one data center, 1,000 users not tested (Phase 10)
 
 ### Pending Todos
 
@@ -85,7 +86,9 @@ None yet.
 
 ### Blockers/Concerns
 
-- D1 vs Postgres is undecided. The Phase 1 spike must record the decision in PROJECT.md before Phase 2 starts.
+- Phase 7, stranded seats: when a skipped waitlister later cancels the conflicting session, nothing offers them the free seat. Fix: also run the fill step for the cancelling user's other waitlisted sessions. Pinned by the test "known gap for Phase 7: freed seat is not offered after a conflict clears" in apps/api/test/invariants.test.ts.
+- Phase 7 policy to decide: a new signup can take a free seat when every waitlister has a conflict.
+- Phase 2 must first confirm that Better Auth works on D1 through Drizzle. The Phase 1 spike did not test this.
 - Ask the academy about minors under 13 (COPPA) before accounts ship in Phase 2. Default assumption: 13 and up.
 - Policy defaults to confirm before Phases 6, 7 and 9: block overlapping signups, skip conflicted waitlisters, promotion cutoff before start, walk-ins allowed and flagged, refuse capacity cuts below the confirmed count.
 - Bryan approved using their own Cloudflare account for now (2026-12-29); Phase 1 puts fake data only on it. Recommended: move to an academy-owned account before real attendee emails are stored (Phase 2). The Apple account should also be the academy's.

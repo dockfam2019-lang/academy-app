@@ -61,6 +61,7 @@ Attendees can sign up for the sessions they want and show up knowing where to go
 | Speaker proposals deferred to v2 | Academy assigns or invites most speakers | — Pending |
 | QR check-in in v1 | Chosen by user over name search only | — Pending |
 | Web app plus native iOS app | User has budget and plans an Apple developer account | — Pending |
+| Database: Cloudflare D1, with seat rules in SQL batches and triggers | Measured on deployed D1, 3 clean runs in a row: 200 parallel signups for 30 seats gave 30 confirmed and 170 waitlisted; 10 parallel cancels gave 10 promotions in queue order, skipping a person with a time conflict; of 20 parallel creates for one room slot, 1 was created. Signup p95 was 480, 376 and 357 ms (limit 3000 ms), with 0 failed requests. The naive control confirmed 40 for 30 seats, so the race was real. Limits: the control overbooked by only 10, so the race at the database was about 10 wide, not 200; all requests came from one Mac through one Cloudflare data center; no request failed, so retries were not exercised; 1,000 users at once was not tested (Phase 10). Evidence: [01-SPIKE-RESULTS.md](phases/01-foundation-and-data-layer-spike/01-SPIKE-RESULTS.md) | Chosen in Phase 1. If it fails later: 1) per-event Durable Object on D1, 2) Postgres via Hyperdrive |
 
 ## Evolution
 
@@ -80,4 +81,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-29 after initialization*
+*Last updated: 2026-12-29 after the Phase 1 database decision*
