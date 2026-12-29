@@ -16,5 +16,6 @@ export default defineConfig({
       },
     })),
   ],
-  test: { setupFiles: ["./test/setup.ts"] },
+  // scripts/*.test.mjs run with "node --test" instead.
+  test: { include: ["test/**/*.test.ts"], setupFiles: ["./test/setup.ts"] },
 });
