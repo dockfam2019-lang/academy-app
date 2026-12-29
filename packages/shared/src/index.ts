@@ -21,7 +21,12 @@ export const sessionViewSchema = z.object({
     waitlistCount: z.number(),
   }),
   // The visitor's own registration, or null if they are not signed up.
-  me: z.object({ status: regStatusSchema }).nullable(),
+  me: z
+    .object({
+      status: regStatusSchema,
+      waitlistPosition: z.number().nullable(), // 1 is next in line; null with a seat
+    })
+    .nullable(),
 });
 
 export type SignupRequest = z.infer<typeof signupRequestSchema>;

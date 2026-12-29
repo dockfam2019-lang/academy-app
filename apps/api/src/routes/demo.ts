@@ -36,11 +36,17 @@ export const demoRoutes = new Hono<{ Bindings: Bindings }>()
 
       const me = userId
         ? await c.env.DB.prepare(
-            `SELECT status FROM registrations
+            // Place in line: how many people are waiting up to and including this
+            // one. seq is the order the rows were saved in; clocks can disagree.
+            `SELECT status, CASE WHEN status = 'waitlisted' THEN
+                      (SELECT COUNT(*) FROM registrations w
+                       WHERE w.session_id = ?1 AND w.status = 'waitlisted'
+                         AND w.seq <= registrations.seq) END AS waitlistPosition
+             FROM registrations
              WHERE session_id = ?1 AND user_id = ?2 AND status <> 'cancelled'`,
           )
             .bind(id, userId)
-            .first<{ status: RegStatus }>()
+            .first<{ status: RegStatus; waitlistPosition: number | null }>()
         : null;
 
       return c.json({ session, me } satisfies SessionView, 200);

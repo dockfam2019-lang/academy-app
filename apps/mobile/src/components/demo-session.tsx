@@ -54,13 +54,17 @@ async function sendSignup(sessionId: string): Promise<string | null> {
     if (response.status === 409) {
       const { error }: { error?: string } = await response.json();
       return error === 'SCHEDULE_CONFLICT'
-        ? 'You already have a seat in another session at this time.'
+        ? 'You already have a session at that time'
         : 'This session is not open for sign-ups.';
     }
   } catch {
     // No connection: show the same message as any other failure.
   }
   return 'Sign-up did not work. Please try again.';
+}
+
+function isFull({ session }: SessionView) {
+  return session.confirmedCount >= session.capacity;
 }
 
 export function DemoSession({ sessionId }: { sessionId: string }) {
@@ -123,7 +127,7 @@ export function DemoSession({ sessionId }: { sessionId: string }) {
               <ThemedText accessibilityLiveRegion="polite">
                 {state.view.me.status === 'confirmed'
                   ? 'You are signed up.'
-                  : 'This session is full. You are on the waitlist.'}
+                  : `You are number ${state.view.me.waitlistPosition} on the waitlist`}
               </ThemedText>
             )}
             {!state.writesOpen && (
@@ -133,7 +137,7 @@ export function DemoSession({ sessionId }: { sessionId: string }) {
             )}
             {state.writesOpen && !state.view.me && (
               <Button
-                title={sending ? 'Signing up...' : 'Sign up'}
+                title={sending ? 'Signing up...' : isFull(state.view) ? 'Join the waitlist' : 'Sign up'}
                 disabled={sending}
                 onPress={signUp}
               />
