@@ -8,6 +8,9 @@ export const idSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 export const signupRequestSchema = z.object({ sessionId: idSchema, userId: idSchema });
 export const cancelRequestSchema = z.object({ sessionId: idSchema, userId: idSchema });
 
+/** How many seats a session can have. */
+export const capacitySchema = z.int().min(1).max(5000);
+
 // Times are whole milliseconds since 1970, UTC.
 export const newSessionSchema = z
   .object({
@@ -17,7 +20,7 @@ export const newSessionSchema = z
     roomId: idSchema.nullable(), // null: no room chosen yet
     startsAt: z.int(),
     endsAt: z.int(),
-    capacity: z.int().min(1).max(5000),
+    capacity: capacitySchema,
   })
   .refine((s) => s.startsAt < s.endsAt, { error: "must end after it starts", path: ["endsAt"] });
 

@@ -1,9 +1,11 @@
-// The registration engine: the only code that writes registrations.
+// The registration engine: the only code that writes registrations, and the only
+// code that may publish an existing session or change its number of seats.
 //
 // Why raw SQL? Many people can press "Sign up" in the same second. If we first
 // counted the seats and then saved the signup, two people could both see the
 // last seat as free. Here one SQL statement checks and saves in a single step,
 // and the database runs those statements one at a time.
+import { capacitySchema } from "@academy/shared";
 
 export type RegStatus = "confirmed" | "waitlisted";
 
@@ -49,27 +51,26 @@ export async function signup(
 ): Promise<SignupResult> {
   const { sessionId, userId } = input;
 
-  // batch() runs both statements together: all or nothing, with nobody in between.
-  const [inserted, active] = await db.batch<RegRow>([
+  // batch() runs all three together: all or nothing, with nobody in between. So
+  // the reason for a refusal describes the same moment as the refusal itself.
+  const [inserted, active, found] = await db.batch<RegRow | { status: string }>([
     db.prepare(INSERT_REGISTRATION).bind(crypto.randomUUID(), sessionId, userId, Date.now()),
     db.prepare(SELECT_ACTIVE_REGISTRATION).bind(sessionId, userId),
+    db.prepare(SELECT_SESSION_STATUS).bind(sessionId),
   ]);
 
   // The insert returned a row: this is a new registration.
-  const created = inserted?.results[0];
+  const created = inserted?.results[0] as RegRow | undefined;
   if (created) return { outcome: "created", registrationId: created.id, status: created.status };
 
   // Nothing new, but a registration exists: a double tap or a retry.
-  const existing = active?.results[0];
+  const existing = active?.results[0] as RegRow | undefined;
   if (existing) {
     return { outcome: "existing", registrationId: existing.id, status: existing.status };
   }
 
-  // Neither: the signup was refused. Find out why.
-  const session = await db
-    .prepare(SELECT_SESSION_STATUS)
-    .bind(sessionId)
-    .first<{ status: string }>();
+  // Neither: the signup was refused. Say why.
+  const session = found?.results[0];
   if (!session) return { outcome: "refused", reason: "NOT_FOUND" };
   if (session.status !== "published") return { outcome: "refused", reason: "NOT_OPEN" };
   return { outcome: "refused", reason: "SCHEDULE_CONFLICT" };
@@ -155,9 +156,10 @@ export async function setCapacity(
   input: { sessionId: string; capacity: number },
 ): Promise<
   | { ok: true; promotedUserIds: string[] }
-  | { ok: false; reason: "BELOW_CONFIRMED" | "NOT_FOUND" }
+  | { ok: false; reason: "INVALID_CAPACITY" | "BELOW_CONFIRMED" | "NOT_FOUND" }
 > {
   const { sessionId, capacity } = input;
+  if (!capacitySchema.safeParse(capacity).success) return { ok: false, reason: "INVALID_CAPACITY" };
   try {
     // If the first statement is refused, the whole batch is undone.
     const [updated, promoted] = await db.batch<{ id: string; user_id: string }>([
@@ -171,4 +173,31 @@ export async function setCapacity(
     if (message.includes("not_overbooked")) return { ok: false, reason: "BELOW_CONFIRMED" };
     throw error; // unexpected: do not hide it
   }
+}
+
+// Open a session for signups. ?1 session. A cancelled session stays cancelled:
+// its people may have taken seats at the same time elsewhere since.
+const PUBLISH_SESSION = `
+UPDATE sessions SET status = 'published' WHERE id = ?1 AND status <> 'cancelled' RETURNING id`;
+
+/**
+ * Publish a session. Seats that came free while it was a draft go to the people
+ * already waiting, before anyone new can sign up. Safe to call twice.
+ */
+export async function publishSession(
+  db: D1Database,
+  input: { sessionId: string },
+): Promise<
+  { ok: true; promotedUserIds: string[] } | { ok: false; reason: "CANCELLED" | "NOT_FOUND" }
+> {
+  const { sessionId } = input;
+  const [published, promoted, , found] = await db.batch<{ id: string; user_id: string }>([
+    db.prepare(PUBLISH_SESSION).bind(sessionId),
+    ...fillStatements(db, sessionId, Date.now(), crypto.randomUUID()),
+    db.prepare(SELECT_SESSION_STATUS).bind(sessionId),
+  ]);
+  if (!published?.results.length) {
+    return { ok: false, reason: found?.results.length ? "CANCELLED" : "NOT_FOUND" };
+  }
+  return { ok: true, promotedUserIds: promoted?.results.map((row) => row.user_id) ?? [] };
 }

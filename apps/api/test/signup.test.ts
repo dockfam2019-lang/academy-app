@@ -140,6 +140,29 @@ describe("refusals", () => {
   });
 });
 
+// The moment signups open is when most people press the button.
+it("gives the right reason when a session is published during the signup", async () => {
+  const sessionId = await makeSession(env.DB);
+  const setStatus = (status: string) =>
+    env.DB.prepare("UPDATE sessions SET status = ?2 WHERE id = ?1").bind(sessionId, status).run();
+  await setStatus("draft");
+
+  // The real database, but the session is published right after the first batch.
+  const db = {
+    prepare: (sql: string) => env.DB.prepare(sql),
+    batch: async (statements: D1PreparedStatement[]) => {
+      const results = await env.DB.batch(statements);
+      await setStatus("published");
+      return results;
+    },
+  } as unknown as D1Database;
+
+  expect(await signup(db, { sessionId, userId: "early-bird" })).toEqual({
+    outcome: "refused",
+    reason: "NOT_OPEN",
+  });
+});
+
 it("lets the database refuse a 31st seat even if code skips the engine", async () => {
   const sessionId = await makeSession(env.DB, { capacity: SEATS });
   const insertSeat = (i: number) =>

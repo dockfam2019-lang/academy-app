@@ -129,6 +129,18 @@ describe("changing the number of seats", () => {
     await assertInvariants(env.DB, [sessionId]);
   });
 
+  it.each([-1, 0, 2.5, Number.NaN, 5001])("refuses %s seats and changes nothing", async (capacity) => {
+    const sessionId = await makeSession(env.DB, { capacity: 5 });
+    expect(await setCapacity(env.DB, { sessionId, capacity })).toEqual({
+      ok: false,
+      reason: "INVALID_CAPACITY",
+    });
+    const saved = await env.DB.prepare("SELECT capacity FROM sessions WHERE id = ?1")
+      .bind(sessionId)
+      .first("capacity");
+    expect(saved).toBe(5);
+  });
+
   it("explains an unknown session", async () => {
     expect(await setCapacity(env.DB, { sessionId: "missing", capacity: 5 })).toEqual({
       ok: false,
