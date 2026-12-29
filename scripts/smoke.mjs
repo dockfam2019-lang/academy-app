@@ -102,7 +102,7 @@ async function writeChecks(base) {
 
 async function testRemote(base) {
   await readChecks(base);
-  await check("signup without a token returns 404", async () => {
+  await check("signup is closed and returns 404", async () => {
     expectEqual((await postSignup(base)).status, 404, "status");
   });
 }
