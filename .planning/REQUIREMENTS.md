@@ -138,13 +138,69 @@ Which phases cover which requirements. Updated by the roadmapper.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| (filled in by roadmapper) | | |
+| PLAT-01 | Phase 1 | Pending |
+| PLAT-02 | Phase 1 | Pending |
+| PLAT-03 | Phase 1 | Pending |
+| AUTH-01 | Phase 2 | Pending |
+| AUTH-02 | Phase 2 | Pending |
+| AUTH-03 | Phase 2 | Pending |
+| AUTH-04 | Phase 7 | Pending |
+| AUTH-05 | Phase 2 | Pending |
+| AUTH-06 | Phase 9 | Pending |
+| EVENT-01 | Phase 2 | Pending |
+| EVENT-02 | Phase 2 | Pending |
+| EVENT-03 | Phase 2 | Pending |
+| VENUE-01 | Phase 3 | Pending |
+| VENUE-02 | Phase 3 | Pending |
+| SESS-01 | Phase 3 | Pending |
+| SESS-02 | Phase 3 | Pending |
+| SESS-03 | Phase 3 | Pending |
+| SESS-04 | Phase 3 | Pending |
+| SESS-05 | Phase 8 | Pending |
+| SCHED-01 | Phase 4 | Pending |
+| SCHED-02 | Phase 4 | Pending |
+| SCHED-03 | Phase 4 | Pending |
+| SCHED-04 | Phase 4 | Pending |
+| SCHED-05 | Phase 7 | Pending |
+| AGENDA-01 | Phase 5 | Pending |
+| AGENDA-02 | Phase 5 | Pending |
+| AGENDA-03 | Phase 5 | Pending |
+| AGENDA-04 | Phase 5 | Pending |
+| AGENDA-05 | Phase 5 | Pending |
+| REG-01 | Phase 6 | Pending |
+| REG-02 | Phase 6 | Pending |
+| REG-03 | Phase 6 | Pending |
+| REG-04 | Phase 7 | Pending |
+| REG-05 | Phase 7 | Pending |
+| REG-06 | Phase 7 | Pending |
+| REG-07 | Phase 7 | Pending |
+| REG-08 | Phase 7 | Pending |
+| REG-09 | Phase 6 | Pending |
+| REG-10 | Phase 7 | Pending |
+| CHK-01 | Phase 9 | Pending |
+| CHK-02 | Phase 9 | Pending |
+| CHK-03 | Phase 9 | Pending |
+| CHK-04 | Phase 9 | Pending |
+| CHK-05 | Phase 9 | Pending |
+| CHK-06 | Phase 9 | Pending |
+| CHK-07 | Phase 9 | Pending |
+| CHK-08 | Phase 9 | Pending |
+| NOTIF-01 | Phase 7 | Pending |
+| NOTIF-02 | Phase 8 | Pending |
+| NOTIF-03 | Phase 3 | Pending |
+| NOTIF-04 | Phase 8 | Pending |
+| READY-01 | Phase 10 | Pending |
+| READY-02 | Phase 10 | Pending |
+| IOS-01 | Phase 11 | Pending |
+| IOS-02 | Phase 11 | Pending |
+| IOS-03 | Phase 11 | Pending |
+| IOS-04 | Phase 11 | Pending |
 
 **Coverage:**
 - v1 requirements: 57 total
-- Mapped to phases: 0
-- Unmapped: 57
+- Mapped to phases: 57
+- Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-12-29*
-*Last updated: 2026-12-29 after initial definition*
+*Last updated: 2026-12-29 after roadmap creation (traceability filled)*

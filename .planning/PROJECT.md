@@ -2,7 +2,7 @@
 
 ## What This Is
 
-A conference and symposium organizer for the academy: one large event with many sessions running in different rooms at the same time (e.g. an investment planning class in one room, a church history talk in another). Speakers submit proposals, organizers turn accepted proposals into a room-and-time schedule, and attendees create their own accounts, sign up for sessions, and build a personal agenda. Delivered as a web app and a real iOS App Store app.
+A conference and symposium organizer for the academy: one large event with many sessions running in different rooms at the same time (e.g. an investment planning class in one room, a church history talk in another). Organizers create sessions, invite speakers and build a room-and-time schedule, and attendees create their own accounts, sign up for sessions, and build a personal agenda. Delivered as a web app and a real iOS App Store app.
 
 ## Core Value
 
@@ -18,7 +18,7 @@ Attendees can sign up for the sessions they want and show up knowing where to go
 
 - [ ] Accounts and login for four roles: attendees, speakers, organizers/admins, check-in staff
 - [ ] Reusable events: organizers create a new event each time, past events stay archived
-- [ ] Speaker proposal submission and organizer review (accept / reject)
+- [ ] Organizer-created sessions with invited speakers (the academy mostly assigns or invites its speakers)
 - [ ] Schedule builder: place accepted sessions into rooms and time slots, with conflict detection
 - [ ] Attendee schedule browsing across parallel tracks, with a personal agenda
 - [ ] Session signup for attendees with capacity limits
@@ -30,6 +30,7 @@ Attendees can sign up for the sessions they want and show up knowing where to go
 
 ### Out of Scope
 
+- Open speaker proposals and review in v1 — speakers are mostly invited; deferred to v2
 - Paid tickets and checkout — registration is free; revisit if the academy ever charges
 - Android native app — iOS first because the Apple developer account is the stated plan; web covers Android
 
@@ -57,6 +58,8 @@ Attendees can sign up for the sessions they want and show up knowing where to go
 | Free registration, no payments in v1 | Academy events don't charge attendees | — Pending |
 | Waitlist when a session is full | Chosen by user over hard or soft caps | — Pending |
 | Reusable across events | Academy runs these repeatedly | — Pending |
+| Speaker proposals deferred to v2 | Academy assigns or invites most speakers | — Pending |
+| QR check-in in v1 | Chosen by user over name search only | — Pending |
 | Web app plus native iOS app | User has budget and plans an Apple developer account | — Pending |
 
 ## Evolution
