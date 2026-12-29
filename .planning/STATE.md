@@ -58,7 +58,6 @@ None yet.
 - Policy defaults to confirm before Phases 6, 7 and 9: block overlapping signups, skip conflicted waitlisters, promotion cutoff before start, walk-ins allowed and flagged, refuse capacity cuts below the confirmed count.
 - Cloudflare and Apple accounts should be the academy's, not personal.
 - The next event date and registration-open date are unknown. They set the iOS submission deadline (4-6 weeks before the event).
-- PROJECT.md "Active" still lists speaker proposal submission and review. That item is now v2 in REQUIREMENTS.md, so PROJECT.md should be updated to match.
 
 ## Deferred Items
 
