@@ -1,0 +1,11 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  // Used only by the tests. Same Worker, but without the web page, so tests
+  // do not need a web build. Test values are set in vitest.config.ts.
+  "name": "academy-app-test",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [
+    { "binding": "DB", "database_name": "academy-dev", "migrations_dir": "migrations" }
+  ]
+}
