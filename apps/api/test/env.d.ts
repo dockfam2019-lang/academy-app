@@ -5,7 +5,6 @@ declare namespace Cloudflare {
   interface Env {
     DB: D1Database;
     DEMO_WRITES: string;
-    SPIKE_TOKEN: string;
     TEST_MIGRATIONS: import("cloudflare:test").D1Migration[];
   }
   interface GlobalProps {

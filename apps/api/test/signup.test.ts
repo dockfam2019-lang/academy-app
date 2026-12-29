@@ -1,7 +1,7 @@
 import { env, exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { signup } from "../src/registration/engine";
-import { ensureNaiveTable, naiveSignup } from "../src/spike/naive";
+import { ensureNaiveTable, naiveSignup } from "./naive";
 import { assertInvariants, countRows, makeSession } from "./helpers";
 
 const PEOPLE = 200;

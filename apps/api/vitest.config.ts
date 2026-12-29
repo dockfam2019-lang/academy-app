@@ -10,8 +10,6 @@ export default defineConfig({
         bindings: {
           TEST_MIGRATIONS: await readD1Migrations("migrations"),
           DEMO_WRITES: "on",
-          // Not a real token: made-up words, only for tests.
-          SPIKE_TOKEN: "fake-test-token-fake-test-token-fake-test-token",
         },
       },
     })),

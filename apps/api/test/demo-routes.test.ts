@@ -3,16 +3,15 @@ import { beforeAll, describe, expect, it } from "vitest";
 import app from "../src/index";
 import type { Bindings } from "../src/env";
 
-const TOKEN = env.SPIKE_TOKEN;
 const OPEN: Bindings = { DB: env.DB, DEMO_WRITES: "on" };
 const CLOSED: Bindings = { DB: env.DB };
 
-function signup(body: unknown, bindings: Bindings, headers: Record<string, string> = {}) {
+function signup(body: unknown, bindings: Bindings) {
   return app.request(
     "/api/demo/signup",
     {
       method: "POST",
-      headers: { "content-type": "application/json", ...headers },
+      headers: { "content-type": "application/json" },
       body: typeof body === "string" ? body : JSON.stringify(body),
     },
     bindings,
@@ -42,20 +41,8 @@ describe("who may write", () => {
     expect((await signup({}, CLOSED)).status).toBe(404);
   });
 
-  it("refuses a wrong token, and a configured token that is too short", async () => {
-    const wrong = { "x-spike-token": "wrong" };
-    expect((await signup(body, { ...CLOSED, SPIKE_TOKEN: TOKEN }, wrong)).status).toBe(404);
-    const short = { "x-spike-token": "short" };
-    expect((await signup(body, { ...CLOSED, SPIKE_TOKEN: "short" }, short)).status).toBe(404);
-  });
-
-  it("accepts the right token", async () => {
-    const response = await signup(
-      body,
-      { ...CLOSED, SPIKE_TOKEN: TOKEN },
-      { "x-spike-token": TOKEN },
-    );
-    expect(response.status).toBe(201);
+  it("accepts a signup when demo writes are on", async () => {
+    expect((await signup(body, OPEN)).status).toBe(201);
   });
 });
 
