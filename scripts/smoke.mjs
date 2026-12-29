@@ -57,6 +57,7 @@ async function expectSeats(base, confirmed) {
   const response = await request(base, SESSION_URL);
   expectEqual(response.status, 200, "status");
   const { session } = await readJson(response);
+  expectEqual(session?.status, "published", "session status");
   expectEqual(session?.confirmedCount, confirmed, "confirmed seats");
   expectEqual(session?.capacity, 30, "capacity");
 }
