@@ -74,7 +74,7 @@ Plans:
 
 **Wave 8** *(blocked on Wave 7 completion)*
 
-- [ ] 01-08-PLAN.md (wave 8) — README, fresh-clone proof, user review, approved push and CI
+- [x] 01-08-PLAN.md (wave 8) — README, fresh-clone proof, user review, approved push and CI
 
 **Research flag**: yes (D1 batch atomicity, triggers, CHECK enforcement, read-after-write consistency; Better Auth on D1 via Drizzle; Expo web from Worker assets)
 
@@ -253,7 +253,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Foundation and Data-Layer Spike | 7/8 | In Progress|  |
+| 1. Foundation and Data-Layer Spike | 8/8 | Awaiting verification | - |
 | 2. Accounts, Roles and Events | 0/TBD | Not started | - |
 | 3. Venue, Sessions and Speakers | 0/TBD | Not started | - |
 | 4. Schedule Builder and Publishing | 0/TBD | Not started | - |

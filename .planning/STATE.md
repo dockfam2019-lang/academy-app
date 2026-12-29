@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: executing
-stopped_at: Completed 01-07-PLAN.md
-last_updated: "2026-12-29T19:10:57.506Z"
+status: verifying
+stopped_at: Completed 01-08-PLAN.md
+last_updated: "2026-12-29T19:18:29.604Z"
 last_activity: 2026-12-29
 progress:
   total_phases: 11
   completed_phases: 0
   total_plans: 8
-  completed_plans: 7
+  completed_plans: 8
   percent: 0
 ---
 
@@ -27,10 +27,10 @@ See: .planning/PROJECT.md (updated 2026-12-29)
 
 Phase: 01 (Foundation and Data-Layer Spike) — EXECUTING
 Plan: 8 of 8
-Status: Ready to execute
+Status: All plans done — ready for code review and verification
 Last activity: 2026-12-29
 
-Progress: [█████████░] 88%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
@@ -59,6 +59,7 @@ Progress: [█████████░] 88%
 | Phase 01 P05 | 5min | 2 tasks | 6 files |
 | Phase 01 P06 | 9min | 2 tasks | 14 files |
 | Phase 01 P07 | 4min | 2 tasks | 19 files |
+| Phase 01 P08 | 6min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -80,6 +81,7 @@ Recent decisions affecting current work:
 - [Phase 01]: Cancel, promotion and capacity changes share one fill step in the engine; 10 parallel local cancels give 10 FIFO promotions with conflict-skip. The research version of the fill SQL errors for an unknown session; use the engine's
 - [Phase 01]: Deployed D1 passed three clean runs (commit d0cb179): 30 of 200 confirmed, 10 promotions in order, signup p95 at most 480 ms, no failed requests. Verdict PASS in 01-SPIKE-RESULTS.md; plan 01-07 records the database decision
 - [Phase 01]: Database decided: Cloudflare D1, with seat rules in SQL batches and triggers. Fallbacks in order: per-event Durable Object on D1, then Postgres via Hyperdrive. Limits of the evidence: about 10 signups overlapped at the database, one Mac and one data center, 1,000 users not tested (Phase 10)
+- [Phase 01]: Phase 1 is on GitHub main and the first CI run passed. npm run check includes the verdict rule tests; run it before each push
 
 ### Pending Todos
 
@@ -87,6 +89,7 @@ None yet.
 
 ### Blockers/Concerns
 
+- Phase 1 user review is still open: Bryan has not yet looked at the demo page or confirmed the database decision. See 01-08-SUMMARY.md.
 - Phase 7, stranded seats: when a skipped waitlister later cancels the conflicting session, nothing offers them the free seat. Fix: also run the fill step for the cancelling user's other waitlisted sessions. Pinned by the test "known gap for Phase 7: freed seat is not offered after a conflict clears" in apps/api/test/invariants.test.ts.
 - Phase 7 policy to decide: a new signup can take a free seat when every waitlister has a conflict.
 - Phase 2 must first confirm that Better Auth works on D1 through Drizzle. The Phase 1 spike did not test this.
@@ -106,6 +109,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-12-29T19:10:57.498Z
-Stopped at: Completed 01-07-PLAN.md
+Last session: 2026-12-29T19:18:29.595Z
+Stopped at: Completed 01-08-PLAN.md
 Resume file: None
