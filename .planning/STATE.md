@@ -56,7 +56,8 @@ None yet.
 - D1 vs Postgres is undecided. The Phase 1 spike must record the decision in PROJECT.md before Phase 2 starts.
 - Ask the academy about minors under 13 (COPPA) before accounts ship in Phase 2. Default assumption: 13 and up.
 - Policy defaults to confirm before Phases 6, 7 and 9: block overlapping signups, skip conflicted waitlisters, promotion cutoff before start, walk-ins allowed and flagged, refuse capacity cuts below the confirmed count.
-- Cloudflare and Apple accounts should be the academy's, not personal.
+- Bryan approved using their own Cloudflare account for now (2026-12-29); Phase 1 puts fake data only on it. Recommended: move to an academy-owned account before real attendee emails are stored (Phase 2). The Apple account should also be the academy's.
+- Bryan plans to buy a domain (name not chosen). It is needed before sign-in emails send from it in Phase 2.
 - The next event date and registration-open date are unknown. They set the iOS submission deadline (4-6 weeks before the event).
 
 ## Deferred Items
