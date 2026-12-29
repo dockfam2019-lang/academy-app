@@ -1,0 +1,17 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  // This file is what gets deployed. Never add DEMO_WRITES here:
+  // it would open the demo sign-up route to the whole internet.
+  "name": "academy-app-dev",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "preview_urls": false,
+  "assets": {
+    "directory": "../mobile/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "academy-dev", "migrations_dir": "migrations" }
+  ]
+}

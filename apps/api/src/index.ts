@@ -1,0 +1,28 @@
+import { Hono } from "hono";
+import { cors } from "hono/cors";
+import type { Bindings } from "./env";
+
+const app = new Hono<{ Bindings: Bindings }>();
+
+// Only for "npm run dev:api" + "npm run dev:web", where the page and the API
+// run on different ports. When deployed they share one address, so this is off.
+app.use("/api/*", async (c, next) => {
+  const origin = c.env.DEV_CORS_ORIGIN;
+  if (!origin) return next();
+  return cors({ origin: [origin] })(c, next);
+});
+
+const routes = app.get("/api/health", (c) =>
+  c.json({ ok: true, demoWrites: c.env.DEMO_WRITES === "on" }),
+);
+
+app.notFound((c) => c.json({ error: "NOT_FOUND" }, 404));
+
+// Details go to the server log only. The visitor gets a fixed message.
+app.onError((error, c) => {
+  console.error(error);
+  return c.json({ error: "INTERNAL" }, 500);
+});
+
+export type AppType = typeof routes;
+export default app;

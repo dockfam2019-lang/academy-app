@@ -1,0 +1,25 @@
+{
+  "name": "academy-app",
+  "private": true,
+  "engines": {
+    "node": ">=22.19"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build:web": "npm run build:web -w @academy/mobile",
+    "db:migrate:local": "npm run db:migrate:local -w @academy/api",
+    "seed": "npm run seed -w @academy/api --",
+    "dev": "npm run build:web && npm run db:migrate:local && npm run seed && npm run dev -w @academy/api",
+    "dev:api": "npm run dev:api -w @academy/api",
+    "dev:web": "EXPO_PUBLIC_API_URL=http://localhost:8787 npm run web -w @academy/mobile",
+    "check:account": "node scripts/check-account.mjs",
+    "deploy:dev": "npm run check:account && npm run build:web && npm run deploy -w @academy/api",
+    "typecheck": "node scripts/ensure-expo-env.mjs && npm run typecheck --workspaces --if-present",
+    "test": "npm run test -w @academy/api",
+    "test:smoke": "node scripts/smoke.mjs",
+    "check": "npm run typecheck && npm test && npm run build:web && npm run test:smoke"
+  }
+}
