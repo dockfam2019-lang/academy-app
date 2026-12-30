@@ -7,7 +7,7 @@ import { Frame } from '@/components/frame';
 import { NO_VENUE, useLabels } from '@/components/sessions';
 import { Avatar, Go, GoButton, Icon, T } from '@/components/ui';
 import { dateRange, plural, weekday } from '@/components/words';
-import { C, ui, useWide } from '@/design';
+import { bleed, C, ui, useWide } from '@/design';
 import { clock, dayKey, dayName } from '@/lib/format';
 import { daysOf, type Filters, fullName, NO_FILTERS, useEvent, useStore } from '@/lib/store';
 
@@ -58,7 +58,7 @@ function Welcome() {
       </View>
 
       {event.verse !== '' && (
-        <View style={[s.verse, wide && s.verseWide]} {...ui('onblack')}>
+        <View style={[s.verse, wide && s.verseWide, bleed(C.slate)]} {...ui('onblack')}>
           {/* Each part up to a semicolon starts a new line, so it reads in whole thoughts. */}
           <View style={s.verseLines}>
             {(event.verse.match(/[^;]+;?/g) ?? []).map((part) => <T key={part} size={wide ? 28 : 20} color={C.white} style={[s.verseText, { lineHeight: wide ? 45 : 33 }]} {...ui('balance')}>{part.trim()}</T>)}
@@ -193,7 +193,7 @@ function Attendees() {
 const s = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
   pad: { paddingHorizontal: 16 },
-  padWide: { paddingHorizontal: 48 },
+  padWide: { paddingHorizontal: 24 },
   intro: { paddingTop: 28, paddingBottom: 36, gap: 28 },
   introWide: { flexDirection: 'row', gap: 56, paddingTop: 44, paddingBottom: 52 },
   lead: { gap: 10 },

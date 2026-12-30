@@ -7,7 +7,7 @@ export const C = {
   purple: '#583F9A', bad: '#B3261E', pale: '#D5D5D8', wash: '#F6F6F8', gold: '#FFCB45', lilac: '#EFECF7',
 } as const;
 export const F = { text: 'Inter400', semi: 'Inter600', bold: 'Inter700', heavy: 'Inter900', script: 'Kaushan400' };
-export const MAX = 1170;
+export const MAX = 1200;
 /** Heights of the parts that stay at the top of the page while it scrolls. */
 export const BAR = 56;
 export const DAYBAR = 56;
@@ -27,6 +27,10 @@ export const inkOn = (hex: string) => {
 /** Keeps something in view while the page scrolls. Web only: other platforms ignore it. */
 export const stick = (edge: { top?: number; left?: number; zIndex?: number }) =>
   (Platform.OS === 'web' ? { position: 'sticky', zIndex: 2, ...edge } : {}) as unknown as ViewStyle;
+
+/** Runs a coloured band out to both edges of the window. Web only: phones already fill the screen. */
+export const bleed = (color: string) =>
+  (Platform.OS === 'web' ? { boxShadow: `0 0 0 100vmax ${color}`, clipPath: 'inset(0 -100vmax)' } : {}) as unknown as ViewStyle;
 
 /** Names a view so the style sheet below can find it. Web only. */
 export const ui = (name: string): object => (Platform.OS === 'web' ? { dataSet: { ui: name } } : {});

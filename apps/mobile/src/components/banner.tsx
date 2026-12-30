@@ -6,7 +6,7 @@ import { Image, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Go, T } from '@/components/ui';
 import { Torch } from '@/components/torch';
-import { C, ui, useWide } from '@/design';
+import { C, MAX, ui, useWide } from '@/design';
 import { dateRange } from '@/components/words';
 
 type Event = EventView['event'];
@@ -98,7 +98,7 @@ export function Banner({ event }: { event: Event }) {
 
 export function BannerStrip({ event }: { event: Event }) {
   const wide = useWide();
-  const page = Math.min(useWindowDimensions().width, 1170);
+  const page = Math.min(useWindowDimensions().width, MAX);
   // On a wide page the title, the script and the dates share one line.
   const room = wide ? page * 0.36 : page * 0.86;
   const { size, lines } = fit(words(event), room, wide ? 70 : 62);
@@ -126,11 +126,11 @@ export function BannerStrip({ event }: { event: Event }) {
 }
 
 const s = StyleSheet.create({
-  box: { backgroundColor: C.white, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderTopLeftRadius: 6, borderTopRightRadius: 6 },
+  box: { backgroundColor: C.white, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   center: { alignItems: 'center' },
   row: { flexDirection: 'row', alignItems: 'center' },
   script: { transform: [{ rotate: '-3deg' }], textAlign: 'center', zIndex: 2 },
-  strip: { backgroundColor: C.white, overflow: 'hidden', borderTopLeftRadius: 6, borderTopRightRadius: 6 },
+  strip: { backgroundColor: C.white, overflow: 'hidden' },
   stripWide: { height: 82, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 24, paddingHorizontal: 24 },
   stripLow: { height: 92, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
   lockup: { flexDirection: 'row', alignItems: 'center', gap: 22, flexShrink: 1, minWidth: 0 },

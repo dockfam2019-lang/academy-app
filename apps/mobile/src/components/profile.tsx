@@ -7,7 +7,7 @@ import { pageUrl } from '@/components/frame';
 import { Simple } from '@/components/sessions';
 import { Avatar, Go, H, Icon, QrCode, T } from '@/components/ui';
 import { plural } from '@/components/words';
-import { C, ui, useWide } from '@/design';
+import { bleed, C, ui, useWide } from '@/design';
 import type { Href } from 'expo-router';
 
 type Props = {
@@ -18,7 +18,7 @@ export function Profile({ name, plain, title, website, about, path, back, sessio
   const wide = useWide();
   return (
     <View>
-      <View style={[s.head, wide && s.headWide]}>
+      <View style={[s.head, wide && s.headWide, bleed(C.wash)]}>
       <Back href={back.href} name={back.name} />
       <View style={[s.top, wide && s.topWide]}>
         <Avatar name={plain} size={wide ? 128 : 88} />
@@ -49,7 +49,7 @@ export const Back = ({ href, name, onPress }: { href: Href; name: string; onPres
 
 const s = StyleSheet.create({
   // Reaches the edges of the white panel, past the page's own margins.
-  head: { backgroundColor: C.wash, marginTop: -16, marginHorizontal: -16, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 24, borderBottomWidth: 1, borderBottomColor: C.line },
+  head: { backgroundColor: C.wash, marginTop: -16, marginHorizontal: -16, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 24 },
   headWide: { marginTop: -20, marginHorizontal: -24, paddingHorizontal: 24, paddingBottom: 30 },
   backRow: { flexDirection: 'row', marginTop: -6 },
   back: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: -4 },

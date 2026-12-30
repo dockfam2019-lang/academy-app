@@ -9,7 +9,7 @@ import { Back } from '@/components/profile';
 import { Notes, People, Row, useLabels } from '@/components/sessions';
 import { Avatar, Button, Empty, GoButton, H, Icon, T } from '@/components/ui';
 import { length } from '@/components/words';
-import { C, inkOn, tint, ui, useWide } from '@/design';
+import { bleed, C, inkOn, tint, ui, useWide } from '@/design';
 import { dayKey, dayName, year } from '@/lib/format';
 import { type Filters, myself, NO_FILTERS, taken, useEvent, useStore } from '@/lib/store';
 
@@ -44,7 +44,7 @@ function Body({ id }: { id: string }) {
 
   return (
     <View>
-      <View style={[s.head, wide && s.headWide, { backgroundColor: off ? C.wash : tint(color, 0.2), borderTopColor: off ? C.fill : color }]}>
+      <View style={[s.head, wide && s.headWide, { backgroundColor: off ? C.wash : tint(color, 0.2) }, bleed(off ? C.wash : tint(color, 0.2))]}>
         <Back href="/schedule" name="Schedule" />
         <View style={[s.band, { backgroundColor: off ? C.fill : color }]}><T size={14} weight="semi" color={off ? C.ink : inkOn(color)}>{[type || 'Session', session.subtype].filter(Boolean).join(' > ')}</T></View>
         <T accessibilityRole="header" aria-level={1} weight="bold" size={wide ? 34 : 26} style={[s.title, off && s.struck]} {...ui('balance')}>{session.title}</T>
@@ -97,7 +97,7 @@ const Related = ({ title, list }: { title: string; list: EventSession[] }) => li
 const s = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
   // Reaches the edges of the white panel, past the page's own margins.
-  head: { gap: 8, marginTop: -16, marginHorizontal: -16, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 24, borderTopWidth: 6 },
+  head: { gap: 8, marginTop: -16, marginHorizontal: -16, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 24 },
   headWide: { marginTop: -20, marginHorizontal: -24, paddingHorizontal: 24, paddingBottom: 28 },
   band: { alignSelf: 'flex-start', borderRadius: 4, paddingHorizontal: 10, paddingVertical: 4, marginBottom: 2 },
   title: { letterSpacing: -0.6, maxWidth: 860 },

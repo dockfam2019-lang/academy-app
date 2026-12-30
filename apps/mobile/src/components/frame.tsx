@@ -67,7 +67,7 @@ export function Frame({ children, side, title }: { children: () => ReactNode; si
 function ComingSoon({ event }: { event: EventView['event'] }) {
   usePageTitle(event.name);
   return (
-    <ScrollView style={s.page} contentContainerStyle={s.soon}>
+    <ScrollView style={[s.page, s.dark]} contentContainerStyle={s.soon}>
       <Torch height={210} />
       <T accessibilityRole="header" aria-level={1} {...ui('balance')} weight="heavy" size={event.name.length > 50 ? 30 : 44} color={C.white} style={s.soonName}>{event.name}</T>
       <T {...ui('balance')} size={18} color={C.pale} style={s.centered}>{dateRange(event)}</T>
@@ -147,10 +147,11 @@ function Loaded({ children, side, title, top }: { children: () => ReactNode; sid
         </View>
       </View>
 
-      <View style={[s.panel, wide && s.panelWide]} nativeID="panel">
-        <View nativeID="banner">{home ? <Banner event={event} /> : <BannerStrip event={event} />}</View>
+      <View style={s.panel} nativeID="panel">
+        <View nativeID="banner" style={s.middle}>{home ? <Banner event={event} /> : <BannerStrip event={event} />}</View>
         {wide && (
           <View style={[s.nav, stick({ top: 0, zIndex: 20 })]} nativeID="nav" role="navigation">
+            <View style={s.navIn}>
             <View style={s.tabs}>
               {tabs.map(([name, href]) => (
                 <Go key={href} href={href} look="press" style={[s.tab, isOn(href) && s.tabOn]}><T size={14} weight="semi" color={C.nav}>{name}</T></Go>
@@ -161,9 +162,10 @@ function Loaded({ children, side, title, top }: { children: () => ReactNode; sid
               <IconButton icon="calendar" label="Phone and calendar" onPress={() => go('/calendar')} />
               <IconButton icon="share" label="Share" onPress={openShare} />
             </View>
+            </View>
           </View>
         )}
-        <View style={[s.body, wide && s.bodyWide, home && s.bodyHome]}>
+        <View style={[s.middle, s.body, wide && s.bodyWide, home && s.bodyHome]}>
           <View style={s.main} role="main">{children()}</View>
           {side && wide && <View style={[s.side, stick({ top: BAR, zIndex: 1 }), { maxHeight: height - BAR }]} nativeID="side" {...ui('thin')}>{side()}</View>}
         </View>
@@ -277,8 +279,9 @@ function Footer({ tabs, status }: { tabs: Tab[]; status: string }) {
 }
 
 const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: C.black },
-  wait: { flex: 1, backgroundColor: C.black, alignItems: 'center', justifyContent: 'center', gap: 24 },
+  page: { flex: 1, backgroundColor: C.white },
+  dark: { backgroundColor: C.slate },
+  wait: { flex: 1, backgroundColor: C.slate, alignItems: 'center', justifyContent: 'center', gap: 24 },
   grow: { flex: 1, minWidth: 0 },
   centered: { textAlign: 'center' },
   soon: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 24, paddingVertical: 56, gap: 14 },
@@ -287,15 +290,16 @@ const s = StyleSheet.create({
   notice: { backgroundColor: C.gold, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: 6, paddingHorizontal: 8 },
   noticeGo: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 },
   bar: { backgroundColor: C.slate },
-  barIn: { width: '100%', maxWidth: MAX, alignSelf: 'center', height: BAR, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  barIn: { width: '100%', maxWidth: MAX, alignSelf: 'center', height: BAR, paddingHorizontal: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   barLow: { paddingHorizontal: 6, gap: 2 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
   status: { flex: 2, textAlign: 'center' },
   right: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4 },
   account: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  panel: { width: '100%', maxWidth: MAX, alignSelf: 'center', backgroundColor: C.white, borderTopLeftRadius: 6, borderTopRightRadius: 6, minHeight: 600 },
-  panelWide: { marginTop: 14 },
-  nav: { height: BAR, backgroundColor: C.white, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, borderTopWidth: 1, borderBottomWidth: 1, borderColor: C.line },
+  panel: { backgroundColor: C.white, minHeight: 600 },
+  middle: { width: '100%', maxWidth: MAX, alignSelf: 'center' }, // the page fills the window; its contents stay readable
+  navIn: { width: '100%', maxWidth: MAX, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 10, paddingRight: 24 },
+  nav: { height: BAR, backgroundColor: C.white, justifyContent: 'center', borderTopWidth: 1, borderBottomWidth: 1, borderColor: C.line },
   tabs: { flexDirection: 'row', gap: 2, alignItems: 'center' },
   tools: { flexDirection: 'row', gap: 6, alignItems: 'center' },
   tab: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 6 },
@@ -312,7 +316,7 @@ const s = StyleSheet.create({
   link: { backgroundColor: C.wash, borderRadius: 6, paddingHorizontal: 12, paddingVertical: 10 },
   places: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   place: { flexGrow: 1, flexBasis: 140, minHeight: 48, borderWidth: 1, borderColor: C.line, borderRadius: 6, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  foot: { backgroundColor: C.black, borderTopWidth: 1, borderTopColor: C.slate },
+  foot: { backgroundColor: C.slate },
   footIn: { width: '100%', maxWidth: MAX, alignSelf: 'center', padding: 24, paddingBottom: 48, gap: 24 },
   footWide: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 40 },
   footMain: { gap: 6, flexShrink: 1, maxWidth: 520 },
