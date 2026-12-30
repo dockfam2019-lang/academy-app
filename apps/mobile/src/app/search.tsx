@@ -3,65 +3,109 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Frame } from '@/components/frame';
-import { Pill, useLabels } from '@/components/sessions';
-import { A, Field, H, T } from '@/components/ui';
-import { C } from '@/design';
-import { dayName } from '@/lib/format';
+import { Row } from '@/components/sessions';
+import { Avatar, Empty, Go, H, SearchField, T } from '@/components/ui';
+import { C, ui, useWide } from '@/design';
+import { dayKey, dayName } from '@/lib/format';
 import { daysOf, type Filters, filterSessions, fullName, NO_FILTERS, taken, useEvent, useStore } from '@/lib/store';
 
+type Found = { name: string; plain: string; note: string; href: Href };
+type Choice = { name: string; count: number; filters: Partial<Filters>; color?: string };
+
 export default function Search() {
-  return <Frame>{() => <Body />}</Frame>;
+  return <Frame title="Search">{() => <Body />}</Frame>;
 }
+
 function Body() {
   const view = useEvent();
-  const router = useRouter();
-  const { setFilters } = useStore();
-  const { when } = useLabels();
+  const wide = useWide();
   const [text, setText] = useState('');
   const words = text.trim().toLowerCase();
   const sessions = words ? filterSessions(view, { ...NO_FILTERS, search: text }) : [];
   const has = (...parts: string[]) => parts.join(' ').toLowerCase().includes(words);
-  const people: [string, string, Href][] = !words ? [] : [
-    ...view.people.filter((p) => has(fullName(p), p.title)).map((p): [string, string, Href] => [fullName(p), p.title, `/person/${p.id}`]),
-    ...view.sponsors.filter((x) => has(x.name)).map((x): [string, string, Href] => [x.name, `${x.tier} sponsor`, `/org/${x.id}`]),
-    ...view.exhibitors.filter((x) => has(x.name)).map((x): [string, string, Href] => [x.name, 'Exhibitor', `/org/${x.id}`]),
+  const people: Found[] = !words ? [] : [
+    ...view.people.filter((p) => has(fullName(p), p.title)).map((p) => ({ name: fullName(p), plain: p.name, note: p.title, href: `/person/${p.id}` as Href })),
+    ...view.sponsors.filter((x) => has(x.name)).map((x) => ({ name: x.name, plain: x.name, note: `${x.tier} sponsor`, href: `/org/${x.id}` as Href })),
+    ...view.exhibitors.filter((x) => has(x.name)).map((x) => ({ name: x.name, plain: x.name, note: 'Exhibitor', href: `/org/${x.id}` as Href })),
   ];
-  const open = (f: Partial<Filters>) => { setFilters({ ...NO_FILTERS, ...f }); router.push('/schedule'); };
-  const unique = (key: 'audience' | 'subject') => [...new Set(view.sessions.flatMap((s) => s[key]))].sort();
-  const popular = view.sessions.filter((s) => taken(s) > 0).sort((a, b) => taken(b) - taken(a)).slice(0, 5);
-  const Browse = ({ title, items }: { title: string; items: [string, Partial<Filters>][] }) => (
-    <View style={s.group}>
-      <H size={18}>{title}</H>
-      <View style={s.chips}>{items.map(([name, f]) => <Pressable key={name} accessibilityRole="button" onPress={() => open(f)} style={s.chip}><T size={14} color={C.link}>{name}</T></Pressable>)}</View>
-    </View>
-  );
   return (
     <View>
-      <H>Search</H>
-      <Field label="Search sessions and people" placeholder="Sessions, people and sponsors" value={text} onChangeText={setText} />
-      {words ? (
-        <View style={s.group}>
-          <H size={18}>{`People and organizations (${people.length})`}</H>
-          {people.slice(0, 40).map(([name, note, href]) => <View key={String(href)} style={s.person}><A href={href}>{name}</A><T size={14} color={C.soft}>{note}</T></View>)}
-          <View style={s.group}><H size={18}>{`Sessions (${sessions.length})`}</H><View style={s.list}>{sessions.map((x) => <Pill key={x.id} session={x} note={when(x)} />)}</View></View>
-        </View>
+      <H size={28}>Search</H>
+      <SearchField big label="Search sessions and people" placeholder={wide ? 'Sessions, people and sponsors' : 'Sessions and people'} value={text} onChangeText={setText} />
+      {!words ? <Browse /> : people.length + sessions.length === 0 ? (
+        <Empty icon="search" title={`Nothing found for "${text.trim()}"`}><T color={C.soft} style={s.center}>Try a shorter word, or part of a name.</T></Empty>
       ) : (
         <>
-          <Browse title="By date" items={daysOf(view).map((d) => [dayName(d), { date: d }])} />
-          {view.types.map((t) => <Browse key={t.id} title={t.name} items={[[`All ${t.name}`, { type: t.id }], ...t.subtypes.map((x): [string, Partial<Filters>] => [x, { type: t.id, subtype: x }])]} />)}
-          <Browse title="By audience" items={unique('audience').map((a) => [a, { audience: a }])} />
-          <Browse title="By subject" items={unique('subject').map((a) => [a, { subject: a }])} />
-          <Browse title="By venue" items={view.venues.map((v) => [v.name, { venue: v.id }])} />
-          <View style={s.group}><H size={18}>Popular</H><View style={s.list}>{popular.length ? popular.map((x) => <Pill key={x.id} session={x} note={when(x)} />) : <T color={C.soft}>Nobody has added a session yet.</T>}</View></View>
+          {people.length > 0 && (
+            <View style={s.group}>
+              <H size={20}>{`People and organizations (${people.length})`}</H>
+              <View style={s.people}>
+                {people.slice(0, 40).map((p) => (
+                  <Go key={String(p.href)} href={p.href} look="lift" style={[s.person, { flexBasis: wide ? 320 : '100%' }]}>
+                    <Avatar name={p.plain} size={44} />
+                    <View style={s.grow}><T {...ui('title')} size={15} weight="semi">{p.name}</T>{p.note !== '' && <T size={13} color={C.soft}>{p.note}</T>}</View>
+                  </Go>
+                ))}
+              </View>
+            </View>
+          )}
+          {sessions.length > 0 && <View style={s.group}><H size={20}>{`Sessions (${sessions.length})`}</H><View style={s.list}>{sessions.map((x) => <Row when key={x.id} session={x} />)}</View></View>}
         </>
       )}
     </View>
   );
 }
+
+/** Everything you can pick from when nothing is typed yet. */
+function Browse() {
+  const view = useEvent();
+  const all = view.sessions;
+  const zone = view.event.timeZone;
+  const unique = (key: 'audience' | 'subject'): Choice[] => [...new Set(all.flatMap((x) => x[key]))].sort().map((v) => ({ name: v, count: all.filter((x) => x[key].includes(v)).length, filters: { [key]: v } }));
+  const popular = all.filter((x) => taken(x) > 0).sort((a, b) => taken(b) - taken(a)).slice(0, 5);
+  if (all.length === 0) return <Empty icon="calendar" title="The schedule is on its way"><T color={C.soft} style={s.center}>You can browse sessions here once they are added.</T></Empty>;
+  return (
+    <>
+      <Group title="By date" items={daysOf(view).map((d) => ({ name: dayName(d), count: all.filter((x) => dayKey(x.startsAt, zone) === d).length, filters: { date: d } }))} />
+      <Group title="By type" items={view.types.map((t) => ({ name: t.name, color: t.color, count: all.filter((x) => x.typeId === t.id).length, filters: { type: t.id } }))} />
+      <Group title="By theme" items={[...new Set(view.types.flatMap((t) => t.subtypes))].sort().map((name) => ({ name, count: all.filter((x) => x.subtype === name).length, filters: { subtype: name } }))} />
+      <Group title="By venue" items={view.venues.map((v) => ({ name: v.name, count: all.filter((x) => x.venueId === v.id).length, filters: { venue: v.id } }))} />
+      <Group title="By audience" items={unique('audience')} />
+      <Group title="By subject" items={unique('subject')} />
+      {popular.length > 0 && <View style={s.group}><H size={20}>Popular</H><View style={s.list}>{popular.map((x) => <Row when key={x.id} session={x} />)}</View></View>}
+    </>
+  );
+}
+
+function Group({ title, items }: { title: string; items: Choice[] }) {
+  const router = useRouter();
+  const { setFilters } = useStore();
+  const shown = items.filter((x) => x.count > 0);
+  if (shown.length === 0) return null;
+  return (
+    <View style={s.group}>
+      <H size={20}>{title}</H>
+      <View style={s.chips}>
+        {shown.map((x) => (
+          <Pressable key={x.name} accessibilityRole="button" onPress={() => { setFilters({ ...NO_FILTERS, ...x.filters }); router.push('/schedule'); }} {...ui('press')} style={s.chip}>
+            {x.color && <View style={[s.dot, { backgroundColor: x.color }]} />}
+            <T size={15} weight="semi" style={s.shrink}>{x.name}</T><T size={13} color={C.soft}>{x.count}</T>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
-  group: { marginTop: 28 },
+  grow: { flex: 1, minWidth: 0 },
+  shrink: { flexShrink: 1, lineHeight: 20 },
+  center: { textAlign: 'center' },
+  group: { marginTop: 30 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderWidth: 1, borderColor: C.line, borderRadius: 6 },
-  person: { minHeight: 44, justifyContent: 'center', borderBottomWidth: 1, borderBottomColor: '#EEEEEE' },
+  chip: { minHeight: 44, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderColor: '#C9C9D1', borderRadius: 6 },
+  dot: { width: 14, height: 14, borderRadius: 4 },
+  people: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  person: { flexGrow: 1, maxWidth: 540, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderWidth: 1, borderColor: C.line, borderRadius: 8 },
   list: { gap: 6 },
 });

@@ -20,7 +20,26 @@ export async function currentEventId(db: D1Database) {
   return row?.id ?? null;
 }
 
-export async function loadEvent(db: D1Database, eventId: string, userId: string | null): Promise<Omit<EventView, "writesOpen">> {
+/** True for an event that only organizers may see. */
+export async function isHidden(db: D1Database, eventId: string) {
+  const row = await db.prepare("SELECT json_extract(data, '$.published') = 0 AS hidden FROM catalog WHERE kind = 'event' AND id = ?1")
+    .bind(eventId).first<{ hidden: number | null }>();
+  return row?.hidden === 1;
+}
+
+/** What the public may know about a hidden event: its name and dates. */
+export function hiddenView({ event }: Pick<EventView, "event">): Omit<EventView, "writesOpen" | "organizer"> {
+  const { id, name, startsOn, endsOn, timeZone, zoneLabel } = event;
+  return {
+    event: {
+      id, name, startsOn, endsOn, timeZone, zoneLabel, published: false, frozen: false, allowPast: false,
+      bannerTitle: "", bannerScript: "", bannerUrl: "", tagline: "", location: "", verse: "", verseRef: "", about: "",
+    },
+    types: [], venues: [], people: [], sponsors: [], exhibitors: [], users: [], sessions: [],
+  };
+}
+
+export async function loadEvent(db: D1Database, eventId: string, userId: string | null): Promise<Omit<EventView, "writesOpen" | "organizer">> {
   const [items, rows] = await db.batch<Row | SessionRow>([
     db.prepare("SELECT kind, id, data FROM catalog WHERE event_id = ?1 AND kind <> 'message' ORDER BY kind, sort, id").bind(eventId),
     db.prepare(

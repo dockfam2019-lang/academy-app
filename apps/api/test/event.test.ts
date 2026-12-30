@@ -37,11 +37,11 @@ beforeAll(async () => {
 });
 
 describe("who may change the event", () => {
+  // The organizer routes have their own tests in organizers.test.ts.
   it.each([
     ["POST", "/signup"], ["POST", "/cancel"], ["POST", "/contact"], ["PUT", "/me/x"],
-    ["PUT", "/admin/venue/x"], ["DELETE", "/admin/venue/x"], ["GET", "/admin/messages"],
   ])("closes %s %s on the public site", async (method, path) => {
-    const response = await send(method, path, method === "GET" ? undefined : {}, CLOSED);
+    const response = await send(method, path, {}, CLOSED);
     expect(response.status).toBe(404);
     expect(await reason(response)).toBe("NOT_FOUND");
   });
@@ -95,10 +95,21 @@ describe("sessions", () => {
   });
 });
 
+it("refuses a save from a page opened for another event", async () => {
+  const save = (opened: string) => app.request("/api/event/admin/venue/late", {
+    method: "PUT", headers: { "content-type": "application/json", "x-event-id": opened }, body: JSON.stringify({ name: "Late" }),
+  }, OPEN);
+  const refused = await save("some-other-event");
+  expect(refused.status).toBe(409);
+  expect(await reason(refused)).toBe("EVENT_CHANGED");
+  expect((await load()).venues.some((v) => v.id === "late")).toBe(false);
+  expect((await save("demo-event")).status).toBe(200);
+});
+
 describe("event rules", () => {
   const session = { ...base, id: "s", roomId: null, status: "published" as const, confirmedCount: 0, waitlistCount: 0, people: [], me: null };
   const view = (event = {}, one = {}, type = {}) => ({
-    event: { ...eventData, id: "e", frozen: false, allowPast: false, ...event },
+    event: { ...eventData, id: "e", frozen: false, allowPast: false, published: true, ...event },
     types: [{ id: "workshop", name: "W", color: "#000000", subtypes: [], limit: null, ...type }],
     sessions: [{ ...session, ...one }, { ...session, id: "other", me: { status: "confirmed" as const, waitlistPosition: null } }],
   });
@@ -120,7 +131,7 @@ describe("calendar file", () => {
   it("has the right times in UTC, escaped text and short lines", () => {
     const title = "Hello, world; a long title that has to continue on the next line of the file — yes";
     const session = { ...base, id: "s", title, roomId: null, status: "published" as const, confirmedCount: 0, waitlistCount: 0, people: [], me: null, venueId: "v", startsAt: Date.UTC(2025, 3, 23, 14), endsAt: Date.UTC(2025, 3, 23, 17, 30) };
-    const file = toCalendar({ event: { ...eventData, id: "e", frozen: false, allowPast: false }, venues: [{ id: "v", name: "Hall" }], sessions: [session] });
+    const file = toCalendar({ event: { ...eventData, id: "e", frozen: false, allowPast: false, published: true }, venues: [{ id: "v", name: "Hall" }], sessions: [session] });
     expect(file).toContain("DTSTART:20250423T140000Z\r\nDTEND:20250423T173000Z");
     expect(file.replaceAll("\r\n ", "")).toContain("SUMMARY:Hello\\, world\\; a long title");
     for (const line of file.split("\r\n")) expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);

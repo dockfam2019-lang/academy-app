@@ -11,7 +11,7 @@ import {
   signupRequestSchema,
 } from "@academy/shared";
 import type { Bindings } from "../env";
-import { requireDemoWrites } from "../gate";
+import { isOrganizer, requireDemoWrites } from "../gate";
 import { cancel, type RegStatus, signup } from "../registration/engine";
 import { createSession } from "../sessions/create";
 
@@ -35,9 +35,12 @@ export const demoRoutes = new Hono<{ Bindings: Bindings }>()
                 capacity, confirmed_count AS confirmedCount,
                 (SELECT COUNT(*) FROM registrations r
                  WHERE r.session_id = sessions.id AND r.status = 'waitlisted') AS waitlistCount
-         FROM sessions WHERE id = ?1 AND status <> 'draft'`,
+         FROM sessions WHERE id = ?1 AND status <> 'draft'
+           AND (?2 OR NOT EXISTS ( -- only organizers can see into a hidden event
+             SELECT 1 FROM catalog e WHERE e.event_id = sessions.event_id AND e.kind = 'event'
+              AND json_extract(e.data, '$.published') = 0))`,
       )
-        .bind(id)
+        .bind(id, (await isOrganizer(c)) ? 1 : 0)
         .first<SessionView["session"]>();
       if (!session) return c.json({ error: "NOT_FOUND" }, 404);
 

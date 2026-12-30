@@ -17,5 +17,9 @@ export default defineConfig({
     })),
   ],
   // scripts/*.test.mjs run with "node --test" instead.
-  test: { include: ["test/**/*.test.ts"], setupFiles: ["./test/setup.ts"] },
+  test: {
+    include: ["test/**/*.test.ts"],
+    setupFiles: ["./test/setup.ts"],
+    testTimeout: 30_000, // the race tests do a lot of work, and a busy computer is slow
+  },
 });

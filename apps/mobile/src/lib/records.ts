@@ -1,147 +1,236 @@
-// How organizers edit things. Every item becomes a set of named text boxes, and
-// the same names are the columns of the CSV files.
-import type { CatalogKind, EventView } from '@academy/shared';
+// How organizers edit things. Sessions have their own draft shape. Everything
+// else is a set of named text boxes, and the same names are spreadsheet columns.
+import { CATALOG, type CatalogKind, type EventSession, type EventView, type Person, sessionSaveSchema, type SessionSave } from '@academy/shared';
 
-import { clock, dayKey, moment } from '@/lib/format';
+import { addDays, clock, dayKey, moment, parseDate, parseTime, timeText } from '@/lib/format';
 import { fullName } from '@/lib/store';
 
 export type Kind = Exclude<CatalogKind, 'message' | 'user'>;
-export type FieldKind = 'text' | 'long' | 'yesno' | 'pick' | 'people';
+export type ListKind = Exclude<Kind, 'event' | 'session'>;
+export type FieldKind = 'text' | 'long' | 'yesno' | 'pick' | 'tags' | 'color' | 'date' | 'zone';
 export type FieldInfo = { key: string; label: string; kind: FieldKind; hint?: string; options?: string[] };
 export type Form = Record<string, string>;
+export type Made<Data> = { data: Data } | { problem: string; field?: string };
 
 export const KINDS: Record<Kind, { one: string; many: string }> = {
-  event: { one: 'Event details', many: 'Event details' }, session: { one: 'session', many: 'Sessions' }, person: { one: 'person', many: 'Speakers and artists' },
-  venue: { one: 'venue', many: 'Venues' }, type: { one: 'type', many: 'Session types' }, sponsor: { one: 'sponsor', many: 'Sponsors' }, exhibitor: { one: 'exhibitor', many: 'Exhibitors' },
+  event: { one: 'event', many: 'Event details' }, session: { one: 'session', many: 'Sessions' }, person: { one: 'person', many: 'People' },
+  venue: { one: 'venue', many: 'Venues' }, type: { one: 'type', many: 'Types' }, sponsor: { one: 'sponsor', many: 'Sponsors' }, exhibitor: { one: 'exhibitor', many: 'Exhibitors' },
 };
+
+/** The dates of the event: "2025-04-23", "2025-04-24". At most 31 of them. */
+export function eventDays({ startsOn, endsOn }: { startsOn: string; endsOn: string }) {
+  const days = [startsOn];
+  while (days.at(-1)! < endsOn && days.length < 31) days.push(addDays(days.at(-1)!, 1));
+  return days;
+}
+
+// ---- Sessions ----
+
+export type Role = EventSession['people'][number]['role'];
+export type SessionDraft = {
+  title: string; day: string; start: string; end: string;
+  venueId: string | null; typeId: string | null; subtype: string;
+  people: { id: string; role: Role }[]; description: string;
+  audience: string[]; subject: string[]; limited: boolean; seats: string;
+  status: 'published' | 'cancelled'; pinned: boolean; ticket: boolean;
+};
+
+export const emptySession = (day: string): SessionDraft => ({
+  title: '', day, start: '', end: '', venueId: null, typeId: null, subtype: '', people: [], description: '',
+  audience: [], subject: [], limited: false, seats: '', status: 'published', pinned: false, ticket: false,
+});
+
+export const draftOf = (s: EventSession, zone: string): SessionDraft => ({
+  title: s.title, day: dayKey(s.startsAt, zone), start: clock(s.startsAt, zone), end: clock(s.endsAt, zone),
+  venueId: s.venueId, typeId: s.typeId, subtype: s.subtype, people: s.people, description: s.description,
+  audience: s.audience, subject: s.subject, limited: s.limited, seats: s.limited ? String(s.capacity) : '',
+  status: s.status, pinned: s.pinned, ticket: s.ticket,
+});
+
+/** When a draft starts and ends, or null while its times are not filled in yet. */
+export function draftTimes(d: Pick<SessionDraft, 'day' | 'start' | 'end'>, zone: string) {
+  const day = parseDate(d.day);
+  const [from, to] = [parseTime(d.start), parseTime(d.end, parseTime(d.start))];
+  if (!day || from === null || to === null) return null;
+  // A dance from 9:00pm to 12:30am ends on the next day.
+  const nextDay = to <= from && to < 300 && from >= 720;
+  const [startsAt, endsAt] = [moment(day, d.start, zone), moment(nextDay ? addDays(day, 1) : day, timeText(to), zone)];
+  return startsAt === null || endsAt === null ? null : { startsAt, endsAt };
+}
+
+/** The draft as the server wants it, or what to fix. "before" is the saved session, if there is one. */
+export function sessionFrom(d: SessionDraft, zone: string, before?: EventSession): Made<SessionSave> {
+  if (!d.title.trim()) return { problem: 'Add a title.', field: 'title' };
+  if (!parseDate(d.day)) return { problem: 'Choose a day.', field: 'day' };
+  if (parseTime(d.start) === null) return { problem: d.start.trim() ? `"${d.start}" is not a time. Try 9:00am.` : 'Add a start time.', field: 'start' };
+  if (parseTime(d.end) === null) return { problem: d.end.trim() ? `"${d.end}" is not a time. Try 9:30am.` : 'Add an end time.', field: 'end' };
+  const times = draftTimes(d, zone);
+  if (!times || times.endsAt <= times.startsAt) return { problem: 'The end time must be after the start time.', field: 'end' };
+  if (d.limited && !/^[1-9]\d*$/.test(d.seats.trim())) return { problem: 'Write how many seats there are.', field: 'seats' };
+  const { day, start, end, seats, ...rest } = d;
+  return check(sessionSaveSchema, { ...rest, ...times, capacity: d.limited ? Number(seats) : before && !before.limited ? before.capacity : 5000 });
+}
+
+/** A saved session in the shape it is sent in, to see whether an import changes anything. */
+export const savedSession = (s: EventSession) => sessionSaveSchema.parse(s);
+
+/** Sessions that share the venue or a person at the same time. */
+export function clashes(view: EventView, me: { id: string; startsAt: number; endsAt: number; venueId: string | null; people: { id: string }[] }) {
+  const same = view.sessions.filter((s) => s.id !== me.id && s.status !== 'cancelled' && s.startsAt < me.endsAt && me.startsAt < s.endsAt);
+  return {
+    venue: me.venueId ? same.filter((s) => s.venueId === me.venueId) : [],
+    people: same.flatMap((session) => session.people.filter((p) => me.people.some((q) => q.id === p.id)).map((p) => ({ session, personId: p.id }))),
+  };
+}
+
+// ---- Everything else ----
+
 const text = (key: string, label: string, hint?: string): FieldInfo => ({ key, label, kind: 'text', hint });
-const long = (key: string, label: string): FieldInfo => ({ key, label, kind: 'long' });
-const yesno = (key: string, label: string): FieldInfo => ({ key, label, kind: 'yesno', options: ['no', 'yes'] });
-const pick = (key: string, label: string, options: string[]): FieldInfo => ({ key, label, kind: 'pick', options });
+const long = (key: string, label: string, hint?: string): FieldInfo => ({ key, label, kind: 'long', hint });
+const yesno = (key: string, label: string, hint?: string): FieldInfo => ({ key, label, kind: 'yesno', hint });
 
-export function fieldsOf(kind: Kind, view: EventView): FieldInfo[] {
+export const EVENT_PARTS: { title: string; note: string; fields: FieldInfo[] }[] = [
+  { title: 'Name and dates', note: 'Sessions are added on these days.', fields: [
+    text('name', 'Event name'), { key: 'startsOn', label: 'First day', kind: 'date' }, { key: 'endsOn', label: 'Last day', kind: 'date' },
+    text('location', 'Location', 'The town or campus'), { key: 'timeZone', label: 'Time zone', kind: 'zone' }, text('zoneLabel', 'Short name for the time zone', 'Written after times, such as MDT'),
+  ] },
+  { title: 'Banner', note: 'The big heading at the top of the site.', fields: [
+    text('bannerTitle', 'Large words'), text('bannerScript', 'Handwritten line'), text('tagline', 'Tagline'),
+    text('bannerUrl', 'Picture address', 'Leave empty to use the drawn banner'),
+  ] },
+  { title: 'About the event', note: 'Shown on the first page.', fields: [long('about', 'About'), long('verse', 'Verse'), text('verseRef', 'Verse reference')] },
+  { title: 'Rules for sign-ups', note: '', fields: [
+    yesno('frozen', 'Freeze all schedules', 'Nobody can add or remove sessions while this is on.'),
+    yesno('allowPast', 'Let people add sessions that are over', 'Useful when people want a record of where they went.'),
+  ] },
+];
+
+export function fieldsOf(kind: Exclude<Kind, 'session'>): FieldInfo[] {
   switch (kind) {
-    case 'event': return [
-      text('name', 'Name'), text('bannerTitle', 'Banner title'), text('bannerScript', 'Banner script line'), text('bannerUrl', 'Banner picture address', 'Leave empty to use the drawn banner'),
-      text('tagline', 'Tagline'), text('location', 'Location'), text('startsOn', 'First day', '2025-04-23'), text('endsOn', 'Last day', '2025-04-24'),
-      text('timeZone', 'Time zone', 'America/Denver'), text('zoneLabel', 'Time zone label', 'MDT'), long('verse', 'Verse'), text('verseRef', 'Verse reference'), long('about', 'About'),
-      yesno('frozen', 'Freeze all schedules'), yesno('allowPast', 'Let people add sessions that are over'),
+    case 'event': return EVENT_PARTS.flatMap((p) => p.fields);
+    case 'person': return [
+      text('prefix', 'Prefix', 'Mr.'), text('name', 'Name', 'First and last name'), text('classYear', 'Class year', '25'), { key: 'kind', label: 'Listed under', kind: 'pick', options: ['speaker', 'artist'] },
+      text('title', 'Title', 'Faculty'), text('organization', 'Organization'), text('website', 'Website'), long('bio', 'Bio'),
     ];
-    case 'session': return [
-      text('title', 'Title'), text('date', 'Date', '2025-04-23'), text('start', 'Start', '9:00am'), text('end', 'End', '9:30am'),
-      pick('venue', 'Venue', ['', ...view.venues.map((v) => v.name)]), pick('type', 'Type', ['', ...view.types.map((t) => t.name)]),
-      pick('subtype', 'Subtype', ['', ...new Set(view.types.flatMap((t) => t.subtypes))]), long('description', 'Description'),
-      { key: 'people', label: 'People', kind: 'people' }, text('audience', 'Audience', 'All; High School'), text('subject', 'Subject'),
-      yesno('limited', 'Limit the seats'), text('seats', 'Seats', 'Only used when seats are limited'), pick('status', 'Status', ['published', 'cancelled']),
-      yesno('pinned', 'Pinned (people cannot change it)'), yesno('ticket', 'Needs a ticket or registration'),
-    ];
-    case 'person': return [text('prefix', 'Prefix', 'Mr.'), text('name', 'Name'), text('classYear', 'Class year', '25'), text('title', 'Title'), text('organization', 'Organization'), text('website', 'Website'), long('bio', 'Bio'), pick('kind', 'Listed as', ['speaker', 'artist'])];
-    case 'venue': return [text('name', 'Name')];
-    case 'type': return [text('name', 'Name'), text('color', 'Color', '#B7CDFF'), text('subtypes', 'Subtypes', 'Separate with ;'), text('limit', 'Most per person', 'Leave empty for no limit')];
-    case 'sponsor': return [text('name', 'Name'), pick('tier', 'Tier', ['Platinum', 'Gold', 'Silver', 'Bronze']), text('website', 'Website'), long('description', 'Description')];
-    case 'exhibitor': return [text('name', 'Name'), text('booth', 'Booth'), long('description', 'Description')];
+    case 'venue': return [text('name', 'Name', 'Library')];
+    case 'type': return [text('name', 'Name', 'Workshop'), { key: 'color', label: 'Color', kind: 'color' }, { key: 'subtypes', label: 'Subtypes', kind: 'tags' }, text('limit', 'Most per person', 'Leave empty for no limit')];
+    case 'sponsor': return [text('name', 'Name'), { key: 'tier', label: 'Tier', kind: 'pick', options: ['Platinum', 'Gold', 'Silver', 'Bronze'] }, text('website', 'Website'), long('description', 'Description')];
+    case 'exhibitor': return [text('name', 'Name'), text('booth', 'Booth', 'A12'), long('description', 'Description')];
   }
 }
 
-const bool = (v: boolean) => (v ? 'yes' : 'no');
-const list = (v: string) => (v ?? '').split(';').map((x) => x.trim()).filter(Boolean);
+export const splitList = (v: string) => v.split(';').map((x) => x.trim()).filter(Boolean);
+const isYes = (v: string) => /^(yes|y|true|x|1)$/i.test(v);
 
-export function itemsOf(kind: Kind, view: EventView): { id: string; name: string; note: string }[] {
-  const zone = view.event.timeZone;
-  switch (kind) {
-    case 'event': return [{ id: view.event.id, name: view.event.name, note: '' }];
-    case 'session': return view.sessions.map((s) => ({ id: s.id, name: s.title, note: `${dayKey(s.startsAt, zone)}, ${clock(s.startsAt, zone)} to ${clock(s.endsAt, zone)}, ${view.venues.find((v) => v.id === s.venueId)?.name ?? 'no venue'}` }));
-    case 'person': return view.people.map((p) => ({ id: p.id, name: fullName(p), note: p.title }));
-    case 'venue': return view.venues.map((v) => ({ id: v.id, name: v.name, note: '' }));
-    case 'type': return view.types.map((t) => ({ id: t.id, name: t.name, note: t.subtypes.join('; ') }));
-    case 'sponsor': return view.sponsors.map((x) => ({ id: x.id, name: x.name, note: x.tier }));
-    case 'exhibitor': return view.exhibitors.map((x) => ({ id: x.id, name: x.name, note: x.booth }));
-  }
+export function rowsOf(kind: ListKind, view: EventView): ({ id: string; name: string } & Record<string, unknown>)[] {
+  return { person: view.people, venue: view.venues, type: view.types, sponsor: view.sponsors, exhibitor: view.exhibitors }[kind];
 }
 
-export function toForm(kind: Kind, id: string, view: EventView): Form {
-  const zone = view.event.timeZone;
-  if (kind === 'session') {
-    const s = view.sessions.find((x) => x.id === id);
-    if (!s) return { date: view.event.startsOn, status: 'published', limited: 'no', pinned: 'no', ticket: 'no' };
-    return {
-      title: s.title, date: dayKey(s.startsAt, zone), start: clock(s.startsAt, zone), end: clock(s.endsAt, zone),
-      venue: view.venues.find((v) => v.id === s.venueId)?.name ?? '', type: view.types.find((t) => t.id === s.typeId)?.name ?? '', subtype: s.subtype,
-      description: s.description, people: s.people.map((p) => (p.role === 'speaker' ? p.id : `${p.id} (${p.role})`)).join('; '),
-      audience: s.audience.join('; '), subject: s.subject.join('; '), limited: bool(s.limited), seats: s.limited ? String(s.capacity) : '',
-      status: s.status, pinned: bool(s.pinned), ticket: bool(s.ticket),
-    };
-  }
-  const all: Record<Exclude<Kind, 'session'>, { id: string }[]> = { event: [view.event], person: view.people, venue: view.venues, type: view.types, sponsor: view.sponsors, exhibitor: view.exhibitors };
-  const found = all[kind].find((x) => x.id === id) as Record<string, unknown> | undefined;
-  if (!found) return kind === 'person' ? { kind: 'speaker' } : kind === 'sponsor' ? { tier: 'Gold' } : kind === 'type' ? { color: '#B7CDFF' } : {};
-  return Object.fromEntries(fieldsOf(kind, view).map(({ key }) => {
-    const v = found[key];
-    return [key, typeof v === 'boolean' ? bool(v) : Array.isArray(v) ? v.join('; ') : v === null || v === undefined ? '' : String(v)];
+/** The text boxes for one item. An unknown id gives an empty form. */
+export function toForm(kind: Exclude<Kind, 'session'>, id: string, view: EventView): Form {
+  const found = kind === 'event' ? view.event : rowsOf(kind, view).find((x) => x.id === id);
+  const START: Partial<Record<Kind, Form>> = { person: { kind: 'speaker' }, sponsor: { tier: 'Gold' }, type: { color: '#B7CDFF' } };
+  if (!found) return START[kind] ?? {};
+  return Object.fromEntries(fieldsOf(kind).map(({ key }) => {
+    const v = (found as Record<string, unknown>)[key];
+    return [key, typeof v === 'boolean' ? (v ? 'yes' : 'no') : Array.isArray(v) ? v.join('; ') : v == null ? '' : String(v)];
   }));
 }
 
 /** The form as the server wants it, or a sentence about what to fix. */
-export function fromForm(kind: Kind, form: Form, view: EventView): { data: Record<string, unknown> } | { problem: string } {
+export function fromForm(kind: Exclude<Kind, 'session'>, form: Form, view: EventView): Made<Record<string, unknown>> {
   const get = (key: string) => (form[key] ?? '').trim();
-  const yes = (key: string) => get(key).toLowerCase() === 'yes';
-  if (kind !== 'session') {
-    if (!get('name')) return { problem: 'Add a name.' };
-    const data: Record<string, unknown> = Object.fromEntries(fieldsOf(kind, view).map((f) => [f.key, f.kind === 'yesno' ? yes(f.key) : get(f.key)]));
-    if (kind === 'type') {
-      if (!/^#[0-9a-f]{6}$/i.test(get('color'))) return { problem: 'The color must look like #B7CDFF.' };
-      if (get('limit') && !/^[1-9]\d*$/.test(get('limit'))) return { problem: 'The limit must be a whole number.' };
-      Object.assign(data, { subtypes: list(get('subtypes')), limit: get('limit') ? Number(get('limit')) : null });
-    }
-    if (kind === 'event') {
-      try { clock(0, get('timeZone')); } catch { return { problem: 'That time zone is not known. Try America/Denver.' }; }
-    }
-    return { data };
+  if (!get('name')) return { problem: 'Add a name.', field: 'name' };
+  const data: Record<string, unknown> = Object.fromEntries(fieldsOf(kind).map((f) => [f.key, f.kind === 'yesno' ? isYes(get(f.key)) : get(f.key)]));
+  if (kind === 'type') {
+    if (!/^#[0-9a-f]{6}$/i.test(get('color'))) return { problem: 'The color must look like #B7CDFF.', field: 'color' };
+    if (get('limit') && !/^[1-9]\d*$/.test(get('limit'))) return { problem: 'The limit must be a whole number.', field: 'limit' };
+    Object.assign(data, { subtypes: splitList(get('subtypes')), limit: get('limit') ? Number(get('limit')) : null });
   }
-  const zone = view.event.timeZone;
-  const [startsAt, endsAt] = [moment(get('date'), get('start'), zone), moment(get('date'), get('end'), zone)];
-  if (!get('title')) return { problem: 'Add a title.' };
-  if (startsAt === null || endsAt === null) return { problem: 'Write the date like 2025-04-23 and the times like 9:00am.' };
-  if (endsAt <= startsAt) return { problem: 'The session must end after it starts.' };
-  const find = (items: { id: string; name: string }[], name: string) => items.find((x) => x.name.toLowerCase() === name.toLowerCase())?.id ?? null;
-  const [venueId, typeId] = [find(view.venues, get('venue')), find(view.types, get('type'))];
-  if (get('venue') && !venueId) return { problem: `There is no venue called "${get('venue')}".` };
-  if (get('type') && !typeId) return { problem: `There is no type called "${get('type')}".` };
-  if (yes('limited') && !/^[1-9]\d*$/.test(get('seats'))) return { problem: 'Write how many seats there are.' };
-  const people = list(get('people')).map((p) => {
-    const m = p.match(/^(\S+)(?: \((speaker|moderator|artist)\))?$/);
-    return { id: m?.[1] ?? p, role: m?.[2] ?? 'speaker' };
-  });
-  const stranger = people.find((p) => !view.people.some((q) => q.id === p.id));
-  if (stranger) return { problem: `There is no person with the id "${stranger.id}".` };
-  return {
-    data: {
-      title: get('title'), startsAt, endsAt, venueId, typeId, subtype: get('subtype'), description: get('description'), people,
-      audience: list(get('audience')), subject: list(get('subject')), limited: yes('limited'), capacity: yes('limited') ? Number(get('seats')) : 5000,
-      status: get('status') || 'published', pinned: yes('pinned'), ticket: yes('ticket'),
-    },
-  };
+  if (kind === 'event') {
+    try { clock(0, get('timeZone')); } catch { return { problem: 'That time zone is not known. Try America/Denver.', field: 'timeZone' }; }
+    if (get('endsOn') < get('startsOn')) return { problem: 'The last day must not be before the first day.', field: 'endsOn' };
+    data.published = view.event.published; // changing details never opens or hides the site
+  }
+  return check(CATALOG[kind], data);
 }
 
-// A cell that starts with = + - or @ could run as a formula in a spreadsheet.
-const cell = (v: string) => `"${(/^[=+\-@]/.test(v) ? `'${v}` : v).replaceAll('"', '""')}"`;
+type Check = { success: true; data: unknown } | { success: false; error: { issues: { code: string; path: PropertyKey[] }[] } };
+/** Runs the server's own rules here first, so mistakes show up before anything is sent. */
+function check<Data>(schema: { safeParse: (value: unknown) => Check }, value: unknown): Made<Data> {
+  const result = schema.safeParse(value);
+  if (result.success) return { data: result.data as Data };
+  const { code, path } = result.error.issues[0];
+  const field = String(path[0] ?? '');
+  const LABEL: Record<string, string> = { capacity: 'number of seats', startsOn: 'first day', endsOn: 'last day', classYear: 'class year', bannerUrl: 'picture address', zoneLabel: 'time zone name' };
+  const label = LABEL[field] ?? field;
+  return { problem: code === 'too_big' ? `The ${label} is too long or too large.` : code === 'too_small' ? `The ${label} is missing.` : `Check the ${label}.`, field: field === 'capacity' ? 'seats' : field };
+}
+
+// ---- Names and ids ----
+
+/** Compares names without looking at capitals, dots, extra spaces or curly quotes. */
+export const sameKey = (name: string) => name.normalize('NFKC').toLowerCase().replace(/[‘’]/g, "'").replace(/\./g, '').replace(/\s+/g, ' ').trim();
+
+/** "Mrs. Ann Lee ('07)" becomes prefix, name and class year. */
+export function readName(written: string): Pick<Person, 'prefix' | 'name' | 'classYear'> {
+  const m = written.trim().replace(/\s+/g, ' ').match(/^((?:mr|mrs|ms|miss|dr|prof|rev|pastor|elder|brother|sister)\b\.?)?\s*(.*?)(?:\s*\(['‘’]?(\d\d(?:\d\d)?)\))?$/i);
+  return m?.[2] ? { prefix: m[1] ?? '', name: m[2], classYear: m[3] ?? '' } : { prefix: '', name: written.trim(), classYear: '' };
+}
+export const newPerson = (written: string, kind: Person['kind'] = 'speaker') => ({ ...readName(written), title: '', organization: '', bio: '', website: '', kind });
+export const findPeople = (people: Person[], written: string) => {
+  const key = sameKey(written);
+  const exact = people.filter((p) => p.id === written.trim() || sameKey(fullName(p)) === key);
+  return exact.length ? exact : people.filter((p) => sameKey(p.name) === key || sameKey(`${p.prefix} ${p.name}`) === key);
+};
+
+const slug = (name: string) => name.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'item';
+export const newId = (name: string) => `${slug(name)}-${Math.random().toString(36).slice(2, 9)}`;
+
+/** Always the same id for the same words, so saving twice changes one thing and never makes two. */
+export function stableId(name: string, ...content: string[]) {
+  // The "cyrb53" hash: it mixes the text into two numbers.
+  let [a, b] = [0xdeadbeef, 0x41c6ce57];
+  for (const char of JSON.stringify([name, ...content])) {
+    const n = char.codePointAt(0)!;
+    a = Math.imul(a ^ n, 2654435761);
+    b = Math.imul(b ^ n, 1597334677);
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return `${slug(name)}-${(4294967296 * (2097151 & b) + (a >>> 0)).toString(36)}`;
+}
+/** A stable id for a new venue or person. Steps aside if that id belongs to something renamed since. */
+export function idForName(name: string, taken: { id: string }[]) {
+  for (let n = 0; ; n += 1) {
+    const id = stableId(name.trim(), sameKey(name), String(n));
+    if (!taken.some((x) => x.id === id)) return id;
+  }
+}
+
+// ---- Spreadsheet files ----
+
+// A cell that starts with = + - or @ could run as a formula in a spreadsheet, so it
+// gets a ' in front. Reading the file takes that one ' away again.
+const cell = (v: string) => `"${(/^'*[=+\-@]/.test(v) ? `'${v}` : v).replaceAll('"', '""')}"`;
 export const toCsv = (rows: string[][]) => rows.map((r) => r.map(cell).join(',')).join('\r\n');
-export function fromCsv(input: string): Form[] {
+
+/** Every row with something in it, and its row number in the spreadsheet. */
+export function readTable(input: string): { row: number; cells: string[] }[] {
   const rows: string[][] = [[]];
   let value = '';
   let quoted = false;
   const data = input.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+  const firstLine = data.slice(0, data.indexOf('\n') < 0 ? undefined : data.indexOf('\n'));
+  const comma = [',', '\t', ';'].sort((a, b) => firstLine.split(b).length - firstLine.split(a).length)[0];
   for (let i = 0; i < data.length; i += 1) {
     const c = data[i];
     if (quoted) {
       if (c === '"' && data[i + 1] === '"') { value += '"'; i += 1; } else if (c === '"') quoted = false;
       else value += c;
-    } else if (c === '"') quoted = true;
-    else if (c === ',' || c === '\n') { rows.at(-1)!.push(value); value = ''; if (c === '\n') rows.push([]); } else value += c;
+    } else if (c === '"' && value === '') quoted = true;
+    else if (c === comma || c === '\n') { rows.at(-1)!.push(value); value = ''; if (c === '\n') rows.push([]); } else value += c;
   }
   rows.at(-1)!.push(value);
-  const [head, ...rest] = rows.filter((r) => r.some((x) => x.trim()));
-  return rest.map((r) => Object.fromEntries((head ?? []).map((h, i) => [h.trim(), (r[i] ?? '').replace(/^'(?=[=+\-@])/, '')])));
+  return rows.map((cells, i) => ({ row: i + 1, cells: cells.map((x) => x.replace(/^'(?='*[=+\-@])/, '')) })).filter((r) => r.cells.some((x) => x.trim()));
 }
-export const newId = (name: string) =>
-  `${name.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'item'}-${Math.random().toString(36).slice(2, 7)}`;

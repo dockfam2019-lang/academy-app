@@ -29,6 +29,13 @@
       "when": 1798576806550,
       "tag": "0003_event_catalog",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798577820070,
+      "tag": "0004_organizers",
+      "breakpoints": true
     }
   ]
 }

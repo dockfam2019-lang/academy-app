@@ -123,3 +123,13 @@ The real schedule has real names in it, so it never goes to GitHub. It lives in 
 - `npm run event -- --reset` starts over. It deletes every edit and sign-up for that event.
 
 Without that file, the app shows a made-up sample event.
+
+## Teachers
+
+A teacher edits the event at `/organize`, after opening a private link once. There is no password: anyone with the link can edit.
+
+- `npm run teacher -- "Name"` makes a link for this computer. Add `--remote` for the public site.
+- `npm run teacher -- --list` shows who has a link.
+- `npm run teacher -- --revoke "Name"` turns that person's links off.
+
+A new event is hidden until the teacher presses "Open the site to everyone".

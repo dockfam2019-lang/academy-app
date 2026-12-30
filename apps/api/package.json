@@ -10,6 +10,7 @@
     "db:migrate:local": "wrangler d1 migrations apply academy-dev --local",
     "seed": "node scripts/seed.mjs",
     "event": "node scripts/import-event.mjs",
+    "teacher": "node scripts/teacher.mjs",
     "types": "wrangler types --include-env=false",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"

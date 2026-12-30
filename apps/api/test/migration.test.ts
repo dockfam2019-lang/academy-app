@@ -58,7 +58,7 @@ it("keeps every row, count, index, link and trigger", async () => {
   await applyD1Migrations(db, env.TEST_MIGRATIONS);
 
   expect(await everything()).toEqual(before);
-  expect(await names("index")).toEqual(indexes);
+  expect(await names("index")).toEqual([...indexes, "organizers_key_hash_unique"].sort()); // added by 0004
   expect(await names("trigger")).toEqual(
     [...triggers, "reg_count_delete", "reg_session_fixed"].sort(),
   );

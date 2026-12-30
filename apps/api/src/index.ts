@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
 import type { Bindings } from "./env";
+import { refuseOtherSites } from "./gate";
 import { demoRoutes } from "./routes/demo";
 import { eventRoutes } from "./routes/event";
 
@@ -14,6 +15,8 @@ app.use("/api/*", async (c, next) => {
   if (!origin) return next();
   return cors({ origin: [origin] })(c, next);
 });
+
+app.use("/api/*", refuseOtherSites);
 
 const routes = app
   .get("/api/health", (c) => c.json({ ok: true, demoWrites: c.env.DEMO_WRITES === "on" }))

@@ -14,6 +14,7 @@
     "db:migrate:local": "npm run db:migrate:local -w @academy/api",
     "seed": "npm run seed -w @academy/api --",
     "event": "npm run event -w @academy/api --",
+    "teacher": "npm run teacher -w @academy/api --",
     "dev": "npm run build:web && npm run db:migrate:local && npm run seed && npm run event && npm run dev -w @academy/api",
     "dev:api": "npm run dev:api -w @academy/api",
     "dev:web": "EXPO_PUBLIC_API_URL=http://localhost:8787 npm run web -w @academy/mobile",

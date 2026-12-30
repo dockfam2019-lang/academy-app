@@ -1,6 +1,6 @@
 // The event, the visitor's schedule, the filters and the message box, shared by every page.
 import type { EventSession, EventView, Person } from '@academy/shared';
-import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 
 import { type Action, change, DEMO_USER_ID, type EventState, loadEvent } from '@/lib/demo-api';
 import { clock, dayKey } from '@/lib/format';
@@ -30,9 +30,18 @@ export function EventProvider({ children }: { children: ReactNode }) {
   const [filters, set] = useState(NO_FILTERS);
   const [box, setBox] = useState<Box | null>(null);
 
+  // Two loads can overlap. Only the answer to the newest one counts, and a load
+  // that fails never takes away an event that is already on the screen.
+  const newest = useRef(0);
+  async function reload() {
+    const mine = (newest.current += 1);
+    const next = await loadEvent();
+    if (mine === newest.current) setState((now) => (next.kind === 'failed' && now.kind === 'ready' ? now : next));
+  }
   useEffect(() => {
     let active = true;
-    loadEvent().then((next) => active && setState(next));
+    const mine = (newest.current += 1);
+    loadEvent().then((next) => active && mine === newest.current && setState(next));
     return () => {
       active = false;
     };
@@ -59,7 +68,7 @@ export function EventProvider({ children }: { children: ReactNode }) {
   function toggle(session: EventSession) {
     if (busy || state.kind !== 'ready') return;
     const { view } = state;
-    if (!view.writesOpen) return setBox({ title: 'Sign-ups are switched off', body: 'This public demo is for looking only.' });
+    if (!view.writesOpen) return setBox({ title: 'Sign-ups are not open yet', body: 'You can look around now. Come back when sign-ups open to build your schedule.' });
     if (session.me) {
       const waiting = session.me.status === 'waitlisted';
       return setBox({
@@ -88,7 +97,6 @@ export function EventProvider({ children }: { children: ReactNode }) {
     return act('signup', session);
   }
 
-  const reload = async () => setState(await loadEvent());
   const setFilters = (next: Partial<Filters>) => set((now) => ({ ...now, ...next }));
   return <Context.Provider value={{ state, reload, busy, toggle, filters, setFilters, box, setBox }}>{children}</Context.Provider>;
 }

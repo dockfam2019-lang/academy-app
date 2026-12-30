@@ -1,17 +1,11 @@
 import { useFonts } from 'expo-font';
 import { Slot } from 'expo-router';
 import { useEffect } from 'react';
-import { Platform } from 'react-native';
+import { Platform, View } from 'react-native';
 
 import { Button, Sheet, T } from '@/components/ui';
+import { SHEET } from '@/design';
 import { EventProvider, useStore } from '@/lib/store';
-
-// On paper, print the whole page and leave out the menus.
-const PRINT = `@media print {
-  html, body, #root, #root div { overflow: visible !important; height: auto !important; max-height: none !important; }
-  #topbar, #nav, #side, #foot, #banner { display: none !important; }
-  * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-}`;
 
 export default function RootLayout() {
   const [ready, failed] = useFonts({
@@ -21,10 +15,12 @@ export default function RootLayout() {
     Inter900: require('../../assets/fonts/Inter-900.ttf'),
     Kaushan400: require('../../assets/fonts/KaushanScript-400.ttf'),
   });
+  // Hover, keyboard focus and print styles, which only a browser needs.
   useEffect(() => {
     if (Platform.OS !== 'web') return;
+    document.documentElement.lang = 'en';
     const style = document.createElement('style');
-    style.textContent = PRINT;
+    style.textContent = SHEET;
     document.head.append(style);
     return () => style.remove();
   }, []);
@@ -37,13 +33,18 @@ export default function RootLayout() {
   );
 }
 
+/** Questions and messages, such as "You already have something at this time". */
 function MessageBox() {
   const { box, setBox } = useStore();
   const close = () => setBox(null);
   return (
     <Sheet open={box !== null} title={box?.title ?? ''} onClose={close}>
       {box?.body && <T style={{ marginBottom: 12 }}>{box.body}</T>}
-      {box?.yes && <Button title={box.yes} onPress={() => { close(); box.onYes?.(); }} />}
+      {box?.content}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        {box?.yes && <Button title={box.yes} onPress={() => { close(); box.onYes?.(); }} />}
+        <Button quiet title={box?.yes ? 'Cancel' : 'OK'} onPress={close} />
+      </View>
     </Sheet>
   );
 }

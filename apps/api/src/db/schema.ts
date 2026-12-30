@@ -86,3 +86,14 @@ export const catalog = sqliteTable(
     check("catalog_json", sql`json_valid(data)`),
   ],
 );
+
+// People who may edit the event. Each one has a private link with a key in it.
+// Only a fingerprint (SHA-256) of the key is stored, so the link cannot be
+// worked out from the database. Made and revoked by scripts/teacher.mjs.
+export const organizers = sqliteTable("organizers", {
+  id: text("id").primaryKey().notNull(),
+  name: text("name").notNull(),
+  keyHash: text("key_hash").notNull().unique(),
+  createdAt: integer("created_at").notNull(), // milliseconds since 1970, UTC
+  revokedAt: integer("revoked_at"), // null: the link still works
+});

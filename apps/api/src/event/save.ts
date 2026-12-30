@@ -14,7 +14,7 @@ export async function saveItem(db: D1Database, eventId: string, kind: CatalogKin
 
 export type SaveSessionResult =
   | { ok: true; clashes: number } // people who now have two sessions at once
-  | { ok: false; reason: "BELOW_CONFIRMED" | "ALREADY_CANCELLED" | "HAS_SIGNUPS" };
+  | { ok: false; reason: "BELOW_CONFIRMED" | "ALREADY_CANCELLED" | "HAS_SIGNUPS" | "ID_TAKEN" };
 
 export async function saveSession(db: D1Database, eventId: string, id: string, input: SessionSave): Promise<SaveSessionResult> {
   const { title, status, startsAt, endsAt, capacity } = input;
@@ -26,6 +26,8 @@ export async function saveSession(db: D1Database, eventId: string, id: string, i
 
   if (!before) {
     const made = await createSession(db, { id, eventId, title, roomId: null, startsAt, endsAt, capacity });
+    // The id is in use, but not in this event: never touch another event's session.
+    if (!made.ok && made.reason === "DUPLICATE_ID") return { ok: false, reason: "ID_TAKEN" };
     if (!made.ok) throw new Error(`could not create the session: ${made.reason}`);
   } else {
     // Its people may have picked something else since, so it cannot simply come back.

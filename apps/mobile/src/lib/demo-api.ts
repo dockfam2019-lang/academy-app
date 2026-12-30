@@ -2,8 +2,11 @@
 // be tested without a browser: see test/demo-api.test.mjs.
 import {
   type CancelRequest,
+  eventListSchema,
+  type EventList,
   type EventView,
   eventViewSchema,
+  type NewEvent,
   type SessionView,
   sessionViewSchema,
   type SignupRequest,
@@ -64,12 +67,15 @@ export async function loadPage(sessionId: string): Promise<PageState> {
 export type EventState =
   | { kind: 'loading' }
   | { kind: 'failed' }
+  | { kind: 'none'; organizer: boolean } // there is no event to show yet
   | { kind: 'ready'; view: EventView };
 
 export async function loadEvent(): Promise<EventState> {
   try {
     const answer = await request(`/api/event?userId=${DEMO_USER_ID}`);
     if (answer.ok) return { kind: 'ready', view: eventViewSchema.parse(answer.body) };
+    const body = answer.body as { error?: string; organizer?: boolean } | null;
+    if (body?.error === 'NO_EVENT') return { kind: 'none', organizer: body.organizer === true };
   } catch {
     // Same as above: nothing useful arrived.
   }
@@ -79,18 +85,21 @@ export async function loadEvent(): Promise<EventState> {
 export const calendarUrl = (mine: boolean) =>
   `${API_URL}/api/event/calendar.ics${mine ? `?mine=1&userId=${DEMO_USER_ID}` : ''}`;
 
-export type Saved = { ok: true; clashes?: number } | { ok: false; error: string; fields?: string[] };
+export type Saved = { ok: true; clashes?: number; id?: string; name?: string } | { ok: false; error: string; fields?: string[] };
 
-/** Saves, deletes or sends something else than a sign-up. Path starts after /api/event. */
-export async function save(method: 'PUT' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<Saved> {
+/**
+ * Saves, deletes or sends something else than a sign-up. Path starts after /api/event.
+ * With an eventId, the server refuses if another event has been put on show since.
+ */
+export async function save(method: 'PUT' | 'POST' | 'DELETE', path: string, body?: unknown, eventId?: string): Promise<Saved> {
   try {
     const answer = await request(`/api/event${path}`, {
       method,
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...(eventId && { 'x-event-id': eventId }) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    const data = answer.body as { error?: string; fields?: string[]; clashes?: number } | null;
-    if (answer.ok) return { ok: true, clashes: data?.clashes };
+    const data = answer.body as { error?: string; fields?: string[]; clashes?: number; id?: string; name?: string } | null;
+    if (answer.ok) return { ok: true, clashes: data?.clashes, id: data?.id, name: data?.name };
     return { ok: false, error: data?.error ?? 'FAILED', fields: data?.fields };
   } catch {
     return { ok: false, error: 'NO_ANSWER' };
@@ -98,10 +107,26 @@ export async function save(method: 'PUT' | 'POST' | 'DELETE', path: string, body
 }
 
 export type Message = { id: string; name: string; reply: string; text: string };
-export async function loadMessages(): Promise<Message[]> {
+/** The messages people sent, or null if they could not be loaded. */
+export async function loadMessages(): Promise<Message[] | null> {
   const answer = await request('/api/event/admin/messages').catch(() => null);
-  return answer?.ok ? (answer.body as Message[]) : [];
+  return answer?.ok ? (answer.body as Message[]) : null;
 }
+
+/** Every event an organizer can switch to, or null if they could not be loaded. */
+export async function loadEvents(): Promise<EventList | null> {
+  try {
+    const answer = await request('/api/event/admin/events');
+    return answer.ok ? eventListSchema.parse(answer.body) : null;
+  } catch {
+    return null;
+  }
+}
+/** Opens the workspace with the key from a private link. The server answers with a cookie. */
+export const signIn = (key: string) => save('POST', '/login', { key });
+export const signOut = () => save('POST', '/logout');
+export const startEvent = (event: NewEvent) => save('POST', '/admin/new-event', event);
+export const showEvent = (id: string) => save('POST', `/admin/show/${id}`);
 
 export type Action = 'signup' | 'cancel';
 
